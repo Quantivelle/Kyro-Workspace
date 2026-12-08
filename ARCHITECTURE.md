@@ -1,0 +1,492 @@
+# ARCHITECTURE.md — Kyro-Workspace System Map
+
+> **Status:** Current-state audit and planned static architecture
+>
+> **Audited:** 2026-12-08
+>
+> **Runtime:** Browser only
+>
+> **Related documents:** [AGENTS.md](AGENTS.md) · [PROGRESS.md](PROGRESS.md)
+
+## 1. Architectural summary
+
+Kyro-Workspace is a static, local-first study workspace. It has no build step, no application server, no server routes, and no hosted database.
+
+The current product is a small static site with one large application page:
+
+- `index.html` is the public landing page.
+- `app.html` is the browser application and currently contains nearly all application HTML, CSS, and JavaScript.
+- Browser storage holds notes, chats, settings, consent state, and the user's API key.
+- PDF parsing happens locally with pdf.js.
+- AI generation uses direct browser `fetch` requests to OpenRouter with a user-provided key.
+- Third-party browser libraries and fonts are vendored in the repository rather than loaded from runtime CDNs.
+
+The next phase should **extract concerns incrementally** into native ES modules while preserving the working monolith through compatibility adapters.
+
+## 2. Current folder structure
+
+```text
+.
+├── .nojekyll
+├── AGENTS.md                  # Coding and integration rulebook
+├── ARCHITECTURE.md            # Current and planned system map
+├── PROGRESS.md                # Build log and task status
+├── README.md                  # Product overview and local run instructions
+├── index.html                 # Landing page
+├── app.html                   # Browser application; inline CSS and JS
+├── privacy.html               # Privacy policy
+├── license.html               # License information
+├── trademarks.html            # Trademark guidelines
+├── legal.css                  # Shared legal-page styles
+├── llms.txt                   # LLM-readable project summary
+├── robots.txt                 # Crawler guidance
+├── sitemap.xml                # Canonical page sitemap
+├── Branding/
+│   ├── LOGO.png
+│   ├── Logo horizontal curved.png
+│   ├── Logo horizontal.png
+│   ├── favicon.png
+│   ├── logo-mark.png
+│   ├── launch-button.svg
+│   └── fonts/                 # Existing self-hosted brand/UI font files
+├── vendor/
+│   ├── CREDITS.md
+│   ├── dompurify.min.js
+│   ├── pdf.min.js
+│   ├── pdf.worker.min.js
+│   ├── marked.min.js
+│   ├── katex.min.js
+│   ├── katex.min.css
+│   ├── auto-render.min.js
+│   ├── cmaps/
+│   ├── katex-fonts/
+│   └── standard_fonts/
+└── tests/
+    ├── pages.cjs              # Metadata, landmarks, assets, sitemap, branding
+    └── regression.cjs         # Model pricing, storage fallback, stream abort
+```
+
+There is currently no `/src`, `/assets`, or `/modules` directory. The absence of those directories is intentional in the current static implementation, not a missing checkout.
+
+## 3. Current runtime architecture
+
+### 3.1 Page-level architecture
+
+```text
+index.html
+   │
+   └── Launch Tool ──> app.html
+                         │
+                         ├── Inline design system and responsive CSS
+                         ├── Consent gate
+                         ├── Onboarding
+                         ├── Header / upload workspace
+                         ├── Generator tabs and output areas
+                         ├── Saved Notes panel
+                         ├── Settings panel
+                         ├── PDF viewer modal
+                         ├── Floating AI assistant
+                         └── Inline classic scripts
+```
+
+### 3.2 Script loading
+
+`app.html` currently loads:
+
+1. A small inline head script that enables `html.lite` for slow or low-capability devices.
+2. Vendored deferred scripts: DOMPurify, pdf.js, Marked, KaTeX, and KaTeX auto-render.
+3. An inline splash-screen script.
+4. An inline consent script exposing `window.KyroConsent`.
+5. An inline storage script exposing `window.DocuMindSave`.
+6. A large classic script containing configuration, model discovery, API transport, generation, PDF handling, rendering, saved notes, settings, AI chat, onboarding, and initialization.
+
+This works, but the large classic script is the main maintenance risk. New work must not add more unrelated logic to it.
+
+## 4. Existing core modules and logical sections
+
+These are **logical modules inside `app.html`**, not separate files.
+
+| Current module/section | Current location or API | Purpose |
+| :--- | :--- | :--- |
+| Lite-mode bootstrap | Inline head script | Detects save-data, slow effective connection, low memory, or low core count and adds `html.lite`. |
+| Design system | Inline `<style>` blocks | CSS reset, color tokens, typography, layout, components, responsive rules, reduced-motion and lite overrides. |
+| Consent manager | Inline IIFE; `window.KyroConsent` | Mandatory privacy consent, focus trapping, persistence, and continuous enforcement. |
+| Storage manager | Inline IIFE; `window.DocuMindSave` | IndexedDB-first notes repository with localStorage fallback, legacy migration, usage stats, search, pinning, rename, delete, and clear. |
+| BYOK/configuration | Large classic script; `KEY`, `setApiKey`, `getApiKey` | Loads/stores the OpenRouter key, manages fallback and live model lists, caches model metadata, and selects the active model. |
+| Model discovery | `refreshLiveModels`, `verifyLiveModels` | Fetches free text models, filters non-text models, checks endpoints, and caches results. |
+| PDF workspace | `files`, `ext`, `extract`, `viewFile` | Accepts PDFs, extracts text locally with pdf.js, tracks files, and renders the inline PDF viewer. |
+| Generation pipeline | `window.DocuMindPipeline` | Coordinates understanding, topic mapping, content generation, review, revision, validation, caching, and cancellation. |
+| API transport | `callAPI`, `callAPIWithRetry` | Sends direct OpenRouter chat-completion requests, streams SSE responses, handles model fallback, retries, continuation, and aborts. |
+| Stream renderer | `StreamRenderer`; `window.__SM` | Buffers and renders streamed Markdown at a controlled rate. |
+| Self-review renderer | `ReviewRenderer`; `window.__RR` | Displays review/fix/merge progress for generated content. |
+| Saved Notes UI | `renderSavedList`, `openSavedNote`, `loadSavedNotes` | Searches, selects, pins, renames, exports, opens, and deletes saved notes. |
+| Settings controller | Inline IIFE | Manages API key, active model, privacy/legal links, onboarding replay, and Clear All Data. |
+| Onboarding controller | Inline IIFE; `window.DocuMindOnboarding` | Multi-step product tour and API-key entry. |
+| AI chat interface | Inline IIFE; `window.DocuMindChat` | Text-selection actions, floating chat windows, streaming responses, chat history, note context, and persistence. |
+| Initialization | `init()` | Configures the pdf.js worker, resets workspace phase, and loads saved notes. |
+
+### 4.1 Current storage implementation
+
+The current equivalent of the requested `StorageManager.js` is `window.DocuMindSave`.
+
+- IndexedDB database: `documind_save`
+- IndexedDB version: `1`
+- Object store: `notes`
+- Object store key path: `id`
+- Primary path: IndexedDB after a read/write probe
+- Fallback path: `localStorage`
+- Legacy/fallback key: `documind_saved_notes_v1`
+- Usage stats key: `documind_saved_stats_v1`
+
+Public methods currently include `save`, `get`, `getAll`, `getMetadata`, `update`, `rename`, `togglePin`, `delete`, `clear`, `getUsage`, and `fixBadTitles`.
+
+A saved note record commonly contains:
+
+```text
+id, title, markdown, html, noteType, advanced[], depth,
+tags[], folder, pinned, aiChat, preview, hasSmart,
+createdAt, updatedAt, size
+```
+
+### 4.2 Current BYOK implementation
+
+There is no standalone `BYOKManager.js` yet.
+
+Current behavior:
+
+- The key is read from and written to `localStorage` using `documind_api_key_v2`.
+- The key is kept in memory in the legacy `KEY` global.
+- Settings allows save and clear actions.
+- Onboarding performs a lightweight format heuristic.
+- Settings currently checks only that the value is non-empty.
+- Provider rejection is handled later when an API call receives a 401/403 response.
+- The key is currently stored in plaintext. Encryption at rest is a planned security improvement.
+
+### 4.3 Current AI chat implementation
+
+There is no standalone `AIChatInterface.js` yet.
+
+Current behavior:
+
+- The floating assistant is implemented inside an inline IIFE.
+- Chat history is stored in `localStorage` under `documind_ai_chats`.
+- A note-associated chat can also be saved into the note record through `DocuMindSave.update(noteId, { aiChat })`.
+- Text-selection actions are registered through `window.DocuMindChat.addAction`.
+- Streaming uses the shared `callAPI` transport and supports stopping an active response.
+- The assistant can open, hide, clear, regenerate, copy, and restore note-related conversations.
+
+## 5. Current data flow
+
+### 5.1 Consent and startup
+
+```text
+Open app.html
+    → Consent gate checks local consent record
+    → User accepts privacy terms
+    → Onboarding may open
+    → app init configures pdf.js worker
+    → Saved notes load from IndexedDB or localStorage fallback
+```
+
+### 5.2 PDF to generated study material
+
+```text
+User selects PDF
+    → pdf.js parses the file in the browser
+    → Extracted text/HTML enters the `ext` workspace state
+    → User chooses a generator and options
+    → Generation pipeline builds prompts and selects a model
+    → callAPI sends a direct HTTPS request to OpenRouter
+    → User's API key is attached only to the provider request
+    → Streamed response is buffered and rendered
+    → Markdown is sanitized and math is rendered
+    → User can save the output through DocuMindSave
+```
+
+The PDF file itself is not uploaded by Kyro-Workspace. Extracted text and prompts are sent to OpenRouter when the user invokes AI generation.
+
+### 5.3 Save and reopen a note
+
+```text
+Generated output
+    → DocuMindSave.save(...)
+    → IndexedDB write
+       └── If unavailable: localStorage fallback
+    → Saved Notes panel refreshes
+    → User reopens note
+    → Markdown/HTML is rendered in a modal/view
+    → Optional AI chat context is restored
+```
+
+### 5.4 Settings and AI chat
+
+```text
+Settings input
+    → KEY memory value
+    → localStorage (`documind_api_key_v2`)
+
+Chat input
+    → DocuMindChat state
+    → callAPI → OpenRouter
+    → Rendered assistant response
+    → localStorage (`documind_ai_chats`)
+    → Optional note update through DocuMindSave
+```
+
+## 6. Persistence map
+
+| Key or database | Storage | Owner | Contents |
+| :--- | :--- | :--- | :--- |
+| `documind_save` / `notes` | IndexedDB | `DocuMindSave` | Saved note records |
+| `documind_saved_notes_v1` | localStorage | `DocuMindSave` | Fallback notes and migration source |
+| `documind_saved_stats_v1` | localStorage | `DocuMindSave` | Note count and byte usage cache |
+| `documind_api_key_v2` | localStorage | Legacy BYOK config | OpenRouter API key; currently plaintext |
+| `documind_models_cache_v2` | localStorage | Model discovery | Cached free-model IDs and metadata |
+| `documind_active_model` | localStorage | Settings | Selected model ID |
+| `documind_ai_chats` | localStorage | `DocuMindChat` | Chat windows and message history |
+| `documind_onboarding_seen_v2` | localStorage | Onboarding | Whether onboarding was completed/skipped |
+| `documind_gap_shown` | localStorage | Workspace UI | Knowledge-gap prompt state |
+| `studymind_privacy_consent_v2` | localStorage | Consent manager | Consent version and timestamp |
+| `studymind_privacy_accepted` | localStorage | Legacy consent compatibility | Older consent flag |
+| `sm_srate` | localStorage | Legacy compatibility | Legacy storage-related value |
+
+Clear All Data currently removes Kyro-owned `documind_*` keys plus explicit legacy keys. It must not be replaced with `localStorage.clear()`.
+
+## 7. API routes and network boundary
+
+### There are no server routes
+
+Kyro-Workspace has no backend API, serverless function, proxy, or server-rendered route. All network calls are made from browser JavaScript.
+
+Current external endpoints:
+
+| Method | Endpoint | Authentication | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `https://openrouter.ai/api/v1/models` | None | Discover available models |
+| `GET` | `https://openrouter.ai/api/v1/models/{model}/endpoints` | Bearer key when available | Check model endpoint availability |
+| `POST` | `https://openrouter.ai/api/v1/chat/completions` | Bearer user key | Generate, stream, review, and chat |
+
+Current CSP `connect-src` allows `'self'` and `https://openrouter.ai` only.
+
+Rules for future providers:
+
+1. Add a provider adapter; do not scatter provider URLs through UI modules.
+2. Use HTTPS and an explicit endpoint allowlist.
+3. Send the BYOK key only to the intended provider.
+4. Update the CSP allowlist.
+5. Update privacy documentation and consent copy if data handling changes.
+6. Never introduce a same-origin proxy to hide keys; that would violate the static-only architecture.
+
+## 8. Planned folder structure
+
+The target structure remains static and build-free. It adds assets without requiring a framework or bundler.
+
+```text
+.
+├── index.html
+├── app.html
+├── assets/
+│   ├── css/
+│   │   ├── tokens.css          # Shared colors, type, spacing, radii
+│   │   ├── base.css            # Reset and element defaults
+│   │   ├── components.css      # Shared BEM components
+│   │   └── responsive.css      # Mobile-first layout rules
+│   └── js/
+│       ├── app.js              # Thin ES-module bootstrap
+│       ├── legacy-bridge.js    # Narrow adapter to current globals/APIs
+│       ├── core/
+│       │   ├── dom.js
+│       │   ├── events.js
+│       │   ├── errors.js
+│       │   └── result.js
+│       ├── services/
+│       │   ├── openrouter-client.js
+│       │   ├── key-store.js
+│       │   └── sanitizer.js
+│       └── modules/
+│           ├── StorageManager.js
+│           ├── BYOKManager.js
+│           ├── NoteTaker.js
+│           ├── AIChatInterface.js
+│           ├── QuizEngine.js
+│           ├── PDFWorkspace.js
+│           ├── GenerationPipeline.js
+│           ├── SavedNotesView.js
+│           ├── SettingsController.js
+│           ├── ConsentManager.js
+│           └── OnboardingController.js
+└── tests/
+    ├── pages.cjs
+    ├── regression.cjs
+    └── modules/               # Future module-level regression tests
+```
+
+Do not create empty placeholder files until their module is actually being implemented.
+
+## 9. Planned module responsibilities
+
+### 9.1 `StorageManager.js`
+
+**Current equivalent:** `window.DocuMindSave`
+
+Responsibilities:
+
+- Own the notes repository contract.
+- Manage IndexedDB connection, schema version, and transactions.
+- Provide the localStorage fallback and legacy migration.
+- Validate records and handle quota/corruption errors.
+- Expose search, metadata, update, pin, delete, clear, and usage operations.
+- Preserve the `DocuMindSave` facade during migration.
+
+Must not:
+
+- Know about generator buttons, Markdown rendering, or OpenRouter.
+- Clear unrelated origin data.
+- Change existing record shapes without a migration.
+
+### 9.2 `BYOKManager.js`
+
+**Current equivalent:** Legacy `KEY`, `setApiKey`, `getApiKey`, settings, and onboarding key UI
+
+Responsibilities:
+
+- Manage provider key state and user-facing status.
+- Validate input format without claiming remote validity.
+- Store keys locally using Web Crypto where available.
+- Support clear, replace, and unavailable-storage states.
+- Provide credentials only to the provider client through a narrow interface.
+- Emit change events so settings and generation controls update consistently.
+
+Must not:
+
+- Log or expose the key.
+- Send keys to any non-provider host.
+- Hide plaintext fallback behind language that claims encryption.
+
+### 9.3 `NoteTaker.js`
+
+**Current equivalent:** Generated-output save flow and Saved Notes UI
+
+Responsibilities:
+
+- Provide standalone note creation, editing, autosave, and explicit save states.
+- Support title, Markdown/plain text, tags, folder, and pinning.
+- Use `StorageManager` for all persistence.
+- Restore drafts after unexpected closure where feasible.
+- Keep generated-note saving compatible with existing note types.
+
+Must not:
+
+- Create a second notes database.
+- Depend on global `DocuMindSave` after the storage migration is complete.
+- Render untrusted note HTML without sanitization.
+
+### 9.4 `AIChatInterface.js`
+
+**Current equivalent:** Inline `window.DocuMindChat` implementation
+
+Responsibilities:
+
+- Own chat UI, message state, selection actions, and conversation lifecycle.
+- Use a provider client for requests rather than calling `fetch` directly.
+- Support streaming, stop/abort, retry, regenerate, copy, and clear.
+- Persist chat history through a storage service.
+- Attach note context through explicit IDs.
+- Sanitize all rendered model output.
+
+Must not:
+
+- Duplicate model fallback or API-key logic.
+- Add document-level listeners without cleanup.
+- Store keys inside chat records.
+
+### 9.5 `QuizEngine.js`
+
+**Current equivalent:** Quiz generation options and generated quiz output; no separate interactive scoring engine yet
+
+Responsibilities:
+
+- Define a versioned question schema.
+- Render accessible question and answer controls.
+- Handle answer selection, checking, scoring, retries, and progress.
+- Persist progress locally.
+- Keep quiz presentation separate from AI generation.
+
+Must not:
+
+- Treat generated JSON as trusted without validation.
+- Require a backend to score answers.
+
+### 9.6 Supporting modules
+
+| Module | Responsibility |
+| :--- | :--- |
+| `PDFWorkspace.js` | File selection, local extraction, file state, viewer coordination |
+| `GenerationPipeline.js` | Prompt construction, model selection, review/revision, validation |
+| `SavedNotesView.js` | Search/list/select/bulk actions for saved notes |
+| `SettingsController.js` | Settings UI and coordination between BYOK/model/privacy services |
+| `ConsentManager.js` | Consent state, modal behavior, persistence, enforcement |
+| `OnboardingController.js` | Tour navigation and key-entry coordination |
+| `openrouter-client.js` | Provider-specific HTTP, SSE parsing, timeout and error mapping |
+| `key-store.js` | Encrypted key persistence and secure-context fallback |
+| `sanitizer.js` | Markdown/HTML sanitization boundary |
+
+## 10. Planned integration sequence
+
+1. **Establish module tests.** Add focused tests for storage, key handling, and chat transport before extraction.
+2. **Create the legacy bridge.** Expose only the legacy APIs that still have callers.
+3. **Extract storage first.** Move `DocuMindSave` behavior behind `StorageManager` while keeping the facade stable.
+4. **Extract BYOK second.** Centralize key state and introduce encrypted-at-rest storage with migration.
+5. **Extract NoteTaker.** Build the standalone editor on top of `StorageManager`.
+6. **Extract AIChatInterface.** Move the current assistant behind a provider-client boundary.
+7. **Extract QuizEngine.** Separate question state and scoring from AI generation.
+8. **Remove legacy code only after parity.** Do not leave two active owners for the same state.
+
+Each step must be independently testable and reversible.
+
+## 11. Planned data flow for NoteTaker and AI chat
+
+```text
+NoteTaker UI
+    → draft state
+    → debounced validation/autosave
+    → StorageManager
+    → IndexedDB
+       └── localStorage fallback
+    → save-status UI
+
+AIChatInterface
+    → user message + selected note context
+    → provider client
+    → BYOKManager supplies authorization
+    → direct HTTPS request to OpenRouter
+    → streamed response
+    → sanitizer/renderer
+    → chat storage
+    → optional StorageManager note update
+```
+
+## 12. Failure behavior and resilience
+
+- If IndexedDB is blocked or fails its probe, use the localStorage fallback and surface a non-alarming status where useful.
+- If storage is full, preserve existing data and show a clear recovery action.
+- If storage JSON is corrupted, ignore or quarantine the bad value instead of crashing startup.
+- If Web Crypto is unavailable, use the documented fallback and do not claim encryption.
+- If the API key is missing, direct the user to Settings without making a request.
+- If the provider rejects the key, show an actionable message and keep the key out of logs.
+- If the network fails or a stream stalls, support cancellation and preserve any usable partial response.
+- If a model is unavailable, use the existing model fallback strategy.
+- If AI output is incomplete or invalid, do not silently present it as verified study material.
+
+## 13. Non-goals
+
+The following are explicitly out of scope unless the project constraints change:
+
+- User accounts and authentication.
+- Cloud sync or cross-device storage.
+- Server-side PDF processing or OCR.
+- A backend API or proxy.
+- Paid infrastructure or databases.
+- Framework-based component architecture.
+- Runtime CDN dependencies.
+- Analytics or behavioral tracking.
