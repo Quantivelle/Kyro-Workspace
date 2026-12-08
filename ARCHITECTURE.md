@@ -126,6 +126,9 @@ Rules for new components:
 8. Anything added to `document`/`window` for a transient overlay (keydown, resize, pointer) must be removed on **every** close path, not just Escape — otherwise repeated use degrades the app.
 9. Heavy vendor libraries load on demand, not from a `<head>` tag. Deferred scripts must finish executing before `DOMContentLoaded`, so anything deferred delays first-run initialisation. `pdf.js` is loaded through `ensurePdfJs()`; `init()` runs at parse time and must never depend on a vendored global.
 10. Do not build DOM for a panel that is closed. Render on open; keep counters and labels updated through the cheap path.
+11. A transient card (currently the generation activity card) owns its node. A removal timeout must capture the node it will remove, never look the node up again through a shared variable — otherwise a show that follows a hide deletes the card it just created. Every teardown path also clears its interval and any `body` state flag.
+12. Progress feedback must be derived from real completed work, never from a timer. If the total is unknown, hold the divider one ahead of the completed count so the bar cannot read 100% before the job ends, and report the same numbers in text and in the bar.
+13. A live region (`aria-live`) goes on the one line that changes per step, not on the card: a ticking elapsed clock inside a live region announces every half second.
 
 ## 4. Existing core modules and logical sections
 
