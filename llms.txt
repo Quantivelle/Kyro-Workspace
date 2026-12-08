@@ -1,8 +1,8 @@
 # Kyro-Workspace I
 
-> Kyro-Workspace I is a free, local-first AI study workspace that turns PDF documents into summaries, study notes, quizzes, flashcards, plain-English explanations and learning paths.
+> Kyro-Workspace I is a free, local-first AI study workspace that turns suitable English PDF documents into summaries, study notes, quizzes, flashcards, plain-English explanations and learning paths.
 
-Kyro-Workspace I runs entirely in the browser. Users add PDF files, text is extracted locally with pdf.js, and only the extracted text is sent directly to OpenRouter models for generation. There are no accounts, no application servers and no tracking: the API key stays in localStorage and saved notes stay in IndexedDB.
+Kyro-Workspace I runs entirely in the browser. Users add PDF files, text is extracted locally with pdf.js, and extracted text, prompts and relevant chat context are sent directly to OpenRouter for AI generation. There are no accounts, no application servers and no tracking: the API key stays in localStorage and saved notes stay in IndexedDB.
 
 Website: https://quantivelle.github.io/Kyro-Workspace/
 Source: https://github.com/Quantivelle/Kyro-Workspace
@@ -28,4 +28,4 @@ Source: https://github.com/Quantivelle/Kyro-Workspace
 
 ## Audience
 
-Students, teachers, researchers and professionals who read long PDFs and want revision material without uploading their documents.
+Students, teachers, researchers and professionals who read long PDFs and want revision material without uploading their PDF files. AI requests still send extracted text to OpenRouter.
