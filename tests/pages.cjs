@@ -33,6 +33,16 @@ test('product branding and README launch assets stay consistent', () => {
     const text = fs.readFileSync(page, 'utf8');
     assert.doesNotMatch(text, /Kyro-Workspace I\b/i, `${page}: outdated product name`);
   }
+  for (const page of pages) {
+    const text = fs.readFileSync(page, 'utf8');
+    assert.doesNotMatch(text, /kyro-workspace-i\b/i, `${page}: outdated hyphenated name`);
+  }
+  const app = fs.readFileSync('app.html', 'utf8');
+  assert.match(app, /<h1>Kyro-Workspace<\/h1>/);
+  assert.match(app, /class="splash-title">Kyro-Workspace<\/div>/);
+  for (const page of ['app.html', 'index.html', 'legal.css']) {
+    assert.match(fs.readFileSync(page, 'utf8'), /img\[src\*="Branding\/logo-mark\.png"\]\s*\{\s*border-radius:\s*12%/);
+  }
   const readme = fs.readFileSync('README.md', 'utf8');
   assert.ok(readme.includes(`href="${base}"`));
   assert.ok(readme.includes('Branding/launch-button.svg'));
