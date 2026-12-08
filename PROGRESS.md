@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** None
+> **Application code changed in this update:** Yes — `app.html` smoothness pass (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -16,9 +16,10 @@ The current implementation is functional but concentrated in `app.html`. The nex
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **10 tests passed, 0 failed**.
-- The working tree was clean before this documentation update.
-- No application behavior was changed while creating the architecture documents.
+- `node --test tests/*.cjs` passes: **23 tests passed, 0 failed** (10 original + 13 in the new `tests/perf.cjs`).
+- `git diff --check` is clean.
+- The 13 new tests pin the smoothness invariants added in §7: encoding integrity, inline-script parse, no markup rebuild during the page-load text animation, reveal fallbacks, no self-rewriting toggles, no full-viewport backdrop blur, no layout-property transitions on the app shell, lite-mode coverage of the perpetual animations, on-demand PDF loading, init not waiting for deferred scripts, passive scroll/touch listeners, paint-skipped closed panels, and overlay listener cleanup.
+- Browser profiling on real low-end hardware is still outstanding — see §4.7.
 
 ## 2. Completed features
 
@@ -109,14 +110,14 @@ Next work:
 
 ### 3.3 Optimize CSS animations for low-end rendering
 
-**Current state:** lite mode and reduced-motion handling already exist, but the stylesheet still contains effects that can trigger avoidable repaints.
+**Current state:** first pass complete (2026-12-08). Lite mode now disables the decorative infinite animations, entrance reveals, layout-animating transitions, smooth scrolling, and the consent-overlay blur instead of only softening shadow tokens. The full-viewport `backdrop-filter` is gone for every device, the shell no longer transitions `padding`/`margin`/`font-size`, the Upload toggle pulses on a compositor-only pseudo-element ring, and the file-list descriptor text now uses clean characters.
 
 Next work:
 
-- Audit animations affecting `height`, `width`, `top`, `left`, `filter`, and `box-shadow`.
-- Replace layout-affecting animation with `transform` and `opacity` where possible.
-- Reduce or disable blur, glow, and continuous motion in `html.lite`.
-- Verify `content-visibility` intrinsic sizing does not increase layout shift.
+- ~~Audit animations affecting `height`, `width`, `top`, `left`, `filter`, and `box-shadow`.~~ Done for the shell and overlays; remaining layout animations are the upload-card collapse and the two `max-height` panels, which are intentional and now disabled in lite mode.
+- ~~Reduce or disable blur, glow, and continuous motion in `html.lite`.~~ Done.
+- Profile the streaming renderer and the final `processFullPipeline` pass on a real low-core device with a long document.
+- Verify `content-visibility` intrinsic sizing on `.oc`/`.output-area` does not increase layout shift during long-output scrolling.
 - Test on low-core/low-memory emulation and reduced-motion settings.
 
 ### 3.4 Harden BYOK storage
@@ -205,6 +206,48 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-08 continued — Smoothness pass (`app.html`)
+
+Reported symptom: the app felt laggy and some controls did not respond or show reliably.
+
+**Root causes found and fixed**
+
+1. **Startup animation destroyed live controls.** `initBlurText` wrapped every text node and reassigned `innerHTML` on `.card-title`. `#toggleBtn` (the Upload toggle) lives inside `.card-title`, so the real node was replaced after the code had already cached a reference to it. Every later `tb.style` / `tb.classList` / `tb.addEventListener` call landed on a detached node, which left the toggle permanently hidden and unclickable. It now skips any element that contains element children, which also removes a whole-page DOM rebuild from startup.
+2. **Advanced-feature toggles rewrote their own `innerHTML`** on every click, destroying the `#advSelectedCount` / `#quizTypesCount` counter spans and forcing a needless layout. They now only update the counter text, and expose `role="button"`, `tabindex="0"`, `aria-expanded`, `aria-controls`, and Enter/Space support.
+3. **Corrupted characters in shipped code.** Seven `U+FFFD` / `U+009D` sequences were embedded in the app, including two regexes: the extracted-text `isFormula` character class had degenerated into `v???p??s8…`, and the trailing-punctuation strip in `assessCompleteness` had become invalid-by-accident. Prompt text and two user-facing strings are also repaired. `tests/perf.cjs` now fails on any replacement or control character.
+4. **Full-viewport `backdrop-filter: blur(3px)`** on the consent overlay — the single most expensive composite operation on low-end GPUs, and visually negligible over an 84%-opaque scrim. Replaced by a flat 88% scrim.
+5. **Layout-animating shell transitions.** `header` transitioned `padding`/`margin` and `h1` transitioned `font-size`; both reflow the entire document and nothing needed them. Removed. `.upload-card` no longer lists `transform` in its transition (the collapse state never changes transform) and its window is shortened from 350ms to 260ms.
+6. **Lite mode did not do what the docs promised.** `html.lite` only softened shadow tokens. It now stops the decorative infinite animations (`.badge`, `.splash-sheen`, `.skel`, `.sp-step.active`, `.btn.gen-active::after`, cursors), forces entrance-reveal content visible, removes the layout transitions on the upload card / advanced panels / file list / progress bar, and disables smooth scrolling.
+7. **Perpetual scale pulse** on the Upload toggle re-rastered its border, label, and shadow every frame. Moved to an `::after` ring that animates only `opacity` and `transform`.
+8. **Reveal safety net.** Both IntersectionObserver reveals now force their revealed state after 1.5s, so an entrance animation can never leave a card or label permanently invisible (hidden tab, zero-size box, starved frame loop, bfcache restore).
+
+**Verification:** `node --test tests/*.cjs` → 18 passed. `git diff --check` clean. All six inline script blocks parse. Markup IDs remain unique. CSS blocks remain brace-balanced.
+
+**Still open:** browser profiling on real hardware (no browser is available in this environment), `content-visibility` shift measurement, and live-provider streaming feel — see §4.7 and §3.3.
+
+### 2026-12-08 continued — Smoothness pass 2: startup weight, scroll path, repeated interactions
+
+Follow-up after the first pass: the remaining stutter was not in one place but in the load path, the scroll path, and work repeated on panels the user cannot see.
+
+1. **Startup blocked on 644 KB of vendor JavaScript.** All five vendored libraries were `defer`red, and deferred scripts must execute before `DOMContentLoaded` — which is exactly what `init()` waited for. On a slow connection the app could be visible while its notes repository had still not initialised. Fixes:
+   - `pdf.js` (313 KB, unused until a PDF is opened) is no longer a startup script; `ensurePdfJs()` injects it on demand, is called at both PDF entry points, and is permitted by the existing `script-src 'self'` CSP.
+   - `init()` now runs at parse time. Every element it touches is already parsed at that point; the PDF worker is configured on demand instead.
+   - `marked` and `marked.setOptions` calls are now guarded so a render path can never throw while the library is still arriving.
+2. **Non-passive scroll and touch listeners.** A `window` `scroll` listener registered with `capture: true` and no `passive` flag forces main-thread scrolling for the whole page; a `document` `touchstart` listener did the same for every touch. Both only schedule work and never cancel a gesture, so both are now `{ passive: true }` (plus `touchend`).
+3. **Closed panels were still painted.** `.saved-panel` and `.settings-panel` were kept mounted at `opacity: 0` above the entire app, holding up to 80 saved rows and every model chip. They are now `visibility: hidden` when closed (delayed so the close animation still plays), which removes them from the paint tree.
+4. **Heavy renders happened while invisible.** The saved-notes list and the model picker were rebuilt on every save and every settings refresh whether or not the panel was on screen. Both now render on open; counts and labels stay live.
+5. **Overlay listeners leaked, so the app degraded with use.** The PDF viewer installed an Escape handler and an arrow-key handler per open; only Escape removed anything, and the arrow-key handler was never removed at all — after a few PDFs, arrow keys drove dead overlays. Full-screen and saved-note overlays had the same leak on their ✕/backdrop close paths. All three now release their handlers on every close path.
+6. **Smaller per-interaction work:**
+   - The progress bar fills by `transform: scaleX()` instead of `width` (no relayout per frame).
+   - The chat textarea autosizes at most once per frame instead of forcing a layout per keystroke.
+   - The word-stagger on page-load text is capped at 360 ms; it previously ran to 1.6 s on a 20-word line, which reads as lag.
+   - Card hover lifts by `translateY` instead of `scale`, which no longer re-rasterises the whole card during the transition.
+   - `#toggleBtn.show-mode` and the lite-mode overrides from pass 1 are pinned by tests.
+
+**Verification:** `node --test tests/*.cjs` → 23 passed, 0 failed. Five new guard tests cover lazy PDF loading, init not waiting on `DOMContentLoaded`, passive scroll/touch listeners, paint-skipped closed panels, and overlay listener cleanup. All six inline script blocks parse; `git diff --check` clean.
+
+**Note on measurement:** this environment has no browser, so all of the above is reasoned from the code (documented browser behaviour for deferred scripts, passive listeners, `visibility` and paint containment) rather than from a profile. The two changes with the largest expected effect on a real low-end device are the passive scroll/touch listeners and the 313 KB removed from the startup path.
 
 ### 2026-12-08 — Documentation and architecture audit
 

@@ -63,7 +63,9 @@ The next phase should **extract concerns incrementally** into native ES modules 
 │   └── standard_fonts/
 └── tests/
     ├── pages.cjs              # Metadata, landmarks, assets, sitemap, branding
-    └── regression.cjs         # Model pricing, storage fallback, stream abort
+    ├── regression.cjs         # Model pricing, storage fallback, stream abort
+    └── perf.cjs               # Smoothness invariants: encoding, script parse,
+                               # DOM-rebuild safety, no layout transitions, lite mode
 ```
 
 There is currently no `/src`, `/assets`, or `/modules` directory. The absence of those directories is intentional in the current static implementation, not a missing checkout.
@@ -101,6 +103,29 @@ index.html
 6. A large classic script containing configuration, model discovery, API transport, generation, PDF handling, rendering, saved notes, settings, AI chat, onboarding, and initialization.
 
 This works, but the large classic script is the main maintenance risk. New work must not add more unrelated logic to it.
+
+### 3.3 Rendering and low-end behavior
+
+Three separate mechanisms decide how much visual work the page does:
+
+| Mechanism | Trigger | Where it lives | Must cover |
+| :--- | :--- | :--- | :--- |
+| `html.lite` class | save-data, 2G, ≤4 GB memory, ≤2 cores (inline head bootstrap) | `html.lite` rules in the main inline stylesheet | Decorative infinite animations, entrance reveals, layout-animating transitions, smooth scrolling, blur/glow |
+| `prefers-reduced-motion` | User OS setting | Global media query near the design tokens | All animation and transitions, reveal states |
+| Tab/phase visibility | `.tab-c.active`, `.main-content.cl`, `.upload-card.hidden` | Component CSS | Work must be skipped by `display:none`, not by hidden-but-painted layers |
+
+Rules for new components:
+
+1. Animate `transform` and `opacity` only. Never animate `height`, `padding`, `margin`, `font-size`, `top`, `left`, or `box-shadow` unless the layout change is the feature (e.g. a collapse).
+2. Do not add a second full-viewport layer that stays mounted while hidden. The consent gate and onboarding overlay are the reviewed exceptions. Any panel that toggles visibility must also set `visibility: hidden` when closed so it leaves the paint tree.
+3. No `backdrop-filter` on full-viewport surfaces; a flat scrim is cheaper and reads the same.
+4. Any entrance animation that starts from `opacity: 0` needs an unconditional reveal fallback so content can never stay invisible when an observer does not fire.
+5. Never reassign `innerHTML` on an element that contains interactive children. Cached references and listeners point at detached nodes afterwards, and the control silently stops working.
+6. Every perpetual animation must be listed in the `html.lite` opt-out block and pinned by `tests/perf.cjs`.
+7. Register `scroll`, `wheel`-free `touchstart`/`touchend`, and `mousewheel` listeners as `{ passive: true }` unless the handler calls `preventDefault()`. A non-passive listener on `window` or `document` disables the compositor's scroll fast-path for the whole app.
+8. Anything added to `document`/`window` for a transient overlay (keydown, resize, pointer) must be removed on **every** close path, not just Escape — otherwise repeated use degrades the app.
+9. Heavy vendor libraries load on demand, not from a `<head>` tag. Deferred scripts must finish executing before `DOMContentLoaded`, so anything deferred delays first-run initialisation. `pdf.js` is loaded through `ensurePdfJs()`; `init()` runs at parse time and must never depend on a vendored global.
+10. Do not build DOM for a panel that is closed. Render on open; keep counters and labels updated through the cheap path.
 
 ## 4. Existing core modules and logical sections
 
