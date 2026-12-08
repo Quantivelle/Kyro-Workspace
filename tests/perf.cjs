@@ -1,0 +1,166 @@
+// Run with: node --test tests/*.cjs
+//
+// Static guard rails for LEDM smoothness work in app.html.
+//
+// These tests exist because the smoothness problems that were actually shipped were not
+// stylistic: a startup animation rebuilt the DOM of elements that hold live controls, a
+// toggle rebuilt its own contents, and several effects forced layout on every frame. None
+// of that shows up in a DOM-free unit test, so it is pinned here instead.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const html = fs.readFileSync('app.html', 'utf8');
+
+function inlineScripts() {
+  return [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)];
+}
+
+function blurTextBlock() {
+  const start = html.indexOf('(function initBlurText()');
+  assert.ok(start > 0, 'initBlurText is missing');
+  const end = html.indexOf('\n        })();', start);
+  assert.ok(end > start, 'initBlurText terminator not found');
+  return html.slice(start, end);
+}
+
+test('app.html contains no replacement or control characters', () => {
+  const bad = [];
+  for (let i = 0; i < html.length; i++) {
+    const code = html.charCodeAt(i);
+    const isControl = (code >= 0x00 && code <= 0x08) || code === 0x0b || code === 0x0c ||
+      (code >= 0x0e && code <= 0x1f) || (code >= 0x80 && code <= 0x9f);
+    if (code === 0xfffd || isControl) {
+      bad.push({ index: i, code, context: html.slice(Math.max(0, i - 40), i + 10) });
+    }
+  }
+  assert.deepEqual(bad, [], 'corrupted bytes in app.html: ' + JSON.stringify(bad.slice(0, 5)));
+});
+
+test('every inline script block parses', () => {
+  const blocks = inlineScripts();
+  assert.ok(blocks.length >= 5, 'expected at least 5 inline script blocks');
+  const failures = [];
+  for (const [, attrs, body] of blocks) {
+    if (/application\/ld\+json/.test(attrs || '')) {
+      try { JSON.parse(body); } catch (e) { failures.push('JSON-LD: ' + e.message); }
+      continue;
+    }
+    try { new Function(body); } catch (e) { failures.push(e.message); }
+  }
+  assert.deepEqual(failures, [], 'inline script syntax errors: ' + failures.join(' | '));
+});
+
+test('page-load text animation never rebuilds elements that contain markup', () => {
+  const block = blurTextBlock();
+  // The original bug: wrapping every text node and reassigning innerHTML destroyed the
+  // controls living inside .card-title (#toggleBtn), orphaning cached references.
+  assert.ok(/if \(el\.children\.length > 0\) return;/.test(block),
+    'initBlurText must skip elements that contain element children');
+  assert.ok(!/hasElChildren/.test(block),
+    'initBlurText must not wrap text around element children');
+});
+
+test('entrance reveals can never leave content invisible', () => {
+  const block = blurTextBlock();
+  const fallbacks = block.match(/setTimeout\(/g) || [];
+  assert.ok(fallbacks.length >= 2,
+    'text and card reveals each need an unconditional reveal fallback');
+  assert.ok(/'revealed'/.test(block) && /'in'/.test(block),
+    'both reveal classes must be reachable from the fallbacks');
+});
+
+test('advanced-feature toggles never rewrite their own contents', () => {
+  for (const id of ['globalAdvToggle', 'quizAdvToggle']) {
+    assert.ok(!new RegExp(id + '\\.innerHTML').test(html),
+      id + ' must not replace its own innerHTML (that destroys the counter span)');
+  }
+  assert.ok(/id="globalAdvToggle"[^>]*aria-expanded="false"/.test(html), 'global toggle needs aria-expanded');
+  assert.ok(/id="quizAdvToggle"[^>]*aria-expanded="false"/.test(html), 'quiz toggle needs aria-expanded');
+});
+
+test('no full-viewport backdrop blur', () => {
+  const uses = html.match(/backdrop-filter\s*:\s*blur\(/g) || [];
+  assert.deepEqual(uses, [],
+    'backdrop-filter blur is too expensive for full-screen overlays on low-end GPUs');
+  assert.ok(/html\.lite #privacyConsent \{ -webkit-backdrop-filter: none; backdrop-filter: none; \}/.test(html),
+    'lite mode must keep an explicit no-blur override as a guard');
+});
+
+test('the app shell does not animate layout properties', () => {
+  const header = html.match(/^ {8}header \{([^}]*)\}/m);
+  assert.ok(header, 'header rule not found');
+  assert.ok(!/transition/.test(header[1]), 'header must not transition padding/margin');
+
+  const h1 = html.match(/^ {8}h1 \{([^}]*)\}/m);
+  assert.ok(h1, 'h1 rule not found');
+  assert.ok(!/transition\s*:\s*font-size/.test(h1[1]), 'h1 must not transition font-size');
+
+  const card = html.match(/\.upload-card \{([^}]*)\}/);
+  assert.ok(card, '.upload-card rule not found');
+  assert.ok(!/transform/.test(card[1]),
+    '.upload-card must not transition transform, which its collapse state never changes');
+});
+
+test('lite mode disables the perpetual decorative animations', () => {
+  const start = html.indexOf('/* Lite mode: actually drop the non-essential work.');
+  assert.ok(start > 0, 'lite-mode performance block is missing');
+  const end = html.indexOf('.oc { contain:layout style', start);
+  const block = html.slice(start, end);
+  for (const selector of ['.badge', '#toggleBtn.show-mode', '.sp-step.active',
+    '.btn.gen-active::after', '.splash-sheen', '.splash-track i', '.ai-chip-dot', '.skel']) {
+    assert.ok(block.includes(selector), 'lite mode must neutralise ' + selector);
+  }
+  assert.ok(/animation: none !important;/.test(block), 'lite mode must stop animations outright');
+  assert.ok(/opacity: 1 !important/.test(block), 'lite mode must force entrance-reveal content visible');
+});
+
+function cssRuleBody(selector) {
+  const i = html.indexOf(selector);
+  assert.ok(i > 0, 'style rule not found: ' + selector);
+  const open = html.indexOf('{', i);
+  const close = html.indexOf('}', open);
+  assert.ok(open > i && close > open, 'malformed rule: ' + selector);
+  return html.slice(open, close);
+}
+
+test('the PDF engine is fetched on demand instead of on load', () => {
+  assert.ok(!/<script[^>]+src="vendor\/pdf\.min\.js"/i.test(html),
+    'pdf.min.js must not be a startup script: it is the largest dependency and is unused until a PDF is opened');
+  assert.ok(/function ensurePdfJs\(\)/.test(html), 'ensurePdfJs() loader is required');
+  assert.ok(/await ensurePdfJs\(\)/.test(html), 'PDF entry points must await the loader');
+});
+
+test('app init does not wait for deferred vendor scripts', () => {
+  assert.ok(!/addEventListener\('DOMContentLoaded',\s*init\)/.test(html),
+    'init() must not be gated on DOMContentLoaded: that event waits for every deferred vendor script');
+  assert.ok(/^\s{8}init\(\);$/m.test(html), 'init() must be called directly during parse');
+});
+
+test('window scroll and document touch listeners are passive', () => {
+  const s = html.indexOf("window.addEventListener('scroll'");
+  assert.ok(s > 0, 'window scroll listener missing');
+  assert.ok(/passive:\s*true/.test(html.slice(s, s + 420)),
+    'a non-passive scroll listener forces main-thread scrolling for the whole page');
+
+  const t = html.indexOf("document.addEventListener('touchstart'");
+  assert.ok(t > 0, 'touchstart listener missing');
+  assert.ok(/passive:\s*true/.test(html.slice(t, t + 420)),
+    'a non-passive touchstart listener blocks the compositor scroll fast-path');
+});
+
+test('closed panels are removed from the paint tree', () => {
+  for (const selector of ['.saved-panel', '.settings-panel']) {
+    const body = cssRuleBody(selector);
+    assert.ok(/visibility:\s*hidden/.test(body),
+      selector + ' must be visibility:hidden when closed, not merely opacity:0');
+  }
+});
+
+test('overlay keydown listeners are released on every close path', () => {
+  assert.ok(/pvKeys\.push/.test(html) && /pvKeys\.pop/.test(html),
+    'the PDF viewer must track and release its keydown handlers');
+  const removals = html.match(/document\.removeEventListener\('keydown'/g) || [];
+  assert.ok(removals.length >= 3,
+    'full-screen, saved-note and PDF overlays must each remove their keydown handler');
+});

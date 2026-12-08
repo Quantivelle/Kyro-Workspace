@@ -98,7 +98,8 @@
     </script>
 
     <script defer src="vendor/dompurify.min.js"></script>
-    <script defer src="vendor/pdf.min.js"></script>
+    <!-- pdf.js (313 KB) is injected on first use by ensurePdfJs(); deferring it here would
+         delay DOMContentLoaded — and therefore app init — by a third of a megabyte. -->
     <script defer src="vendor/marked.min.js"></script>
     <script defer src="vendor/katex.min.js"></script>
     <link rel="stylesheet" href="vendor/katex.min.css" media="print" onload="this.media='all'">
@@ -557,6 +558,46 @@
             --border-glow: 0 0 0 1px rgba(23,30,25,0.20);
         }
         html.lite .card:hover { transform:none; }
+        /* Lite mode: actually drop the non-essential work. Everything below is either a
+           perpetual decorative animation, an entrance effect, or a transition that forces
+           layout — the exact effects AGENTS.md §7 says to reduce on low-end devices. Before
+           this block existed, lite mode only softened shadow tokens and left every one of
+           them running. */
+        html.lite .badge,
+        html.lite #toggleBtn.show-mode,
+        html.lite .sp-step.active,
+        html.lite .btn.gen-active::after,
+        html.lite .drop-overlay-icon,
+        html.lite .splash-sheen,
+        html.lite .splash-track i,
+        html.lite .ai-chip-dot,
+        html.lite .float-animation,
+        html.lite .pulse-glow,
+        html.lite .skel,
+        html.lite .stream-cursor::after,
+        html.lite .review-caret::after,
+        html.lite .review-scan::after,
+        html.lite .ai-caret,
+        html.lite .live-cursor { animation: none !important; }
+        /* Reveal-free rendering: content must be visible even if the observer never fires. */
+        html.lite .gradual-blur,
+        html.lite .blur-el,
+        html.lite .blur-word { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
+        /* Layout-animating transitions: snap instead of re-laying out every frame. */
+        html.lite .upload-card,
+        html.lite .adv-content,
+        html.lite .file-list,
+        html.lite .pf,
+        html.lite .onb-dot { transition: none !important; }
+        html.lite .output-area,
+        html.lite .extracted-area,
+        html.lite .onb-body,
+        html.lite .saved-modal-body,
+        html.lite .ai-float-body,
+        html.lite body { scroll-behavior: auto !important; }
+        html.lite .toast { transition-duration: 0.01s; }
+        html.lite .onb-feat:hover { transform: none; box-shadow: none; }
+        html.lite #privacyConsent { -webkit-backdrop-filter: none; backdrop-filter: none; }
         .oc { contain:layout style; content-visibility:auto; contain-intrinsic-size:auto 600px; }
         .output-area { contain:layout style; content-visibility:auto; contain-intrinsic-size:auto 500px; }
         .file-list { contain:content; }
@@ -568,10 +609,10 @@
         @media (max-width:600px) { .container { padding:0.6rem; } }
         .container > main { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
 
-        header { position:relative; overflow:hidden; text-align:center; margin-bottom:0; padding:1.2rem 1.25rem 0.7rem; border-bottom:1px solid var(--bd); background:var(--bgc); flex-shrink:0; transition:padding 0.3s ease, margin 0.3s ease; }
+        header { position:relative; overflow:hidden; text-align:center; margin-bottom:0; padding:1.2rem 1.25rem 0.7rem; border-bottom:1px solid var(--bd); background:var(--bgc); flex-shrink:0; }
         .logo-wrap { display:flex; flex-direction:column; flex-wrap:nowrap; align-items:center; justify-content:center; gap:0.7rem; margin-bottom:0.15rem; }
 
-        h1 { margin:0; font-size:1.5rem; font-weight:400; line-height:0.95; color:var(--tx1); background:linear-gradient(transparent 58%, var(--ac1) 58%); -webkit-text-fill-color:currentColor; animation:titleBlurIn 0.9s cubic-bezier(0.22,0.61,0.36,1) 0.15s both; transition:font-size 0.3s ease; }
+        h1 { margin:0; font-size:1.5rem; font-weight:400; line-height:0.95; color:var(--tx1); background:linear-gradient(transparent 58%, var(--ac1) 58%); -webkit-text-fill-color:currentColor; animation:titleBlurIn 0.9s cubic-bezier(0.22,0.61,0.36,1) 0.15s both; }
         @keyframes titleBlurIn { from { opacity:0; transform:translateY(-16px); } to { opacity:1; transform:translateY(0); } }
         @media (prefers-reduced-motion: reduce) { h1 { animation:none; } .upload-card { transition:none !important; } }
         @media (max-width:600px) { .logo-wrap { gap:0.5rem; } h1 { font-size:1.3rem; } header { padding:0.9rem 0.6rem 0.6rem; } }
@@ -637,7 +678,9 @@
         }
 
         .card { background:var(--glass); border-radius:var(--rs); padding:1.25rem; border:1px solid var(--bd); min-width:0; min-height:0; height:100%; align-self:stretch; display:flex; flex-direction:column; overflow:hidden; box-shadow:var(--shadow-card); transition:transform 300ms cubic-bezier(0.4,0,0.2,1), border-color 300ms cubic-bezier(0.4,0,0.2,1); }
-        @media (hover:hover) and (pointer:fine) { .card:hover { transform:scale(1.02); border-color:var(--bd-hover); box-shadow:var(--shadow-lg); } }
+        /* Hover lift uses a translate, not a scale: a scale re-rasterises the card's entire
+           contents at each step, which stutters over the tall output cards. */
+        @media (hover:hover) and (pointer:fine) { .card:hover { transform:translateY(-2px); border-color:var(--bd-hover); box-shadow:var(--shadow-lg); } }
 
         .card-title { font-size:1.2rem; font-weight:700; margin-bottom:0.75rem; display:flex; align-items:center; gap:0.6rem; color:var(--tx1); flex-shrink:0; font-family:var(--font-display); }
         .card-title .isvg { width:26px; height:26px; flex-shrink:0; }
@@ -645,7 +688,10 @@
         .main-content.phase-upload #uploadCard .card-title { font-size:1.8rem; margin-bottom:2rem; gap:0.75rem; }
         .main-content.phase-upload #uploadCard .card-title .isvg { width:36px; height:36px; }
 
-        .upload-card { overflow:hidden; min-width:0; transition: height 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease, padding 0.35s ease, margin 0.35s ease, border 0.35s ease, transform 0.35s cubic-bezier(0.4,0,0.2,1); }
+        /* Collapse animates box metrics only (height/padding/margin/border) — one layout
+           pass per frame on a short 260ms window. `transform` was in this list but is never
+           changed by .hiding, so it only added a needless compositing promise. */
+        .upload-card { overflow:hidden; min-width:0; transition: height 0.26s cubic-bezier(0.4,0,0.2,1), opacity 0.22s ease, padding 0.26s ease, margin 0.26s ease, border-width 0.26s ease; }
         .upload-card.hiding { height:0 !important; opacity:0; padding-top:0; padding-bottom:0; margin:0; border-width:0; pointer-events:none; }
         .upload-card.hidden { display:none !important; }
         /* Phase transition: upload card fades in on phase-upload */
@@ -1235,7 +1281,9 @@
         .pw { margin-top:0.65rem; background:var(--bg2); border-radius:var(--r-full); overflow:hidden; height:5px; }
         /* Full-screen AI progress bar */
         .main-content.cl .pw { margin:0; height:3px; }
-        .pf { height:100%; background:linear-gradient(90deg,var(--ac1),var(--secondary)); border-radius:var(--r-full); transition:width 0.2s; }
+        /* Progress fills by transform, not width: a width animation re-lays out the track
+           on every frame, a scaleX is a compositor-only change. */
+        .pf { height:100%; width:100%; background:linear-gradient(90deg,var(--ac1),var(--secondary)); border-radius:var(--r-full); transform:scaleX(0); transform-origin:0 50%; transition:transform 0.2s ease-out; }
 
         select, .qi { width:100%; padding:0.6rem 0.8rem; background:var(--bg3); border:1px solid var(--bd); border-radius:var(--rs); color:var(--tx1); font-size:var(--fb); margin-bottom:0.5rem; font-family:inherit; transition:border-color 0.15s; }
         select { cursor:pointer; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%23171e19' d='M5 7L1 2h8z'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 0.8rem center; padding-right:2rem; }
@@ -1283,10 +1331,22 @@
         .toast.in { border-left:4px solid var(--info); }
         .ti { width:20px; height:20px; flex-shrink:0; }
 
-        #toggleBtn { margin-left:auto; transition:transform 0.15s ease, background-color 0.2s; }
+        #toggleBtn { position:relative; margin-left:auto; transition:transform 0.15s ease, background-color 0.2s; }
         #toggleBtn:hover { transform:translateY(-1px); }
         #toggleBtn:active { transform:scale(0.96); }
-        #toggleBtn.show-mode { background:var(--ac1); color:var(--on-accent); border-color:var(--bd); animation:pulseGlow 2s ease-in-out infinite; }
+        #toggleBtn.show-mode { background:var(--ac1); color:var(--on-accent); border-color:var(--bd); }
+        /* The "live" pulse runs on a pseudo-element ring so it only animates opacity and
+           transform (compositor-only). Scaling the button itself re-rasters its border,
+           label and shadow on every frame, forever. */
+        #toggleBtn.show-mode::after {
+            content:''; position:absolute; inset:-3px; border-radius:inherit;
+            border:2px solid var(--ac1); pointer-events:none; opacity:0;
+            animation:toggleRing 2s ease-in-out infinite;
+        }
+        @keyframes toggleRing {
+            0%   { opacity:0.55; transform:scale(1); }
+            70%, 100% { opacity:0; transform:scale(1.12); }
+        }
 
         .cs { margin-bottom:1rem; }
         .cs h3 { color:var(--tx1); margin-bottom:0.3rem; font-size:1rem; }
@@ -1400,7 +1460,7 @@
         }
 
 
-        /* ===== Saved Notes � top-right notification button + panel ===== */
+        /* ===== Saved Notes — top-right notification button + panel ===== */
         .saved-btn {
             position: fixed; top: 0.9rem; right: 1.1rem; z-index: 9999;
             display: inline-flex; align-items: center; gap: 0.45rem;
@@ -1432,9 +1492,17 @@
             opacity: 0; transform: translateY(-8px) scale(0.98);
             transform-origin: top right;
             pointer-events: none;
-            transition: opacity 0.18s ease, transform 0.18s ease;
+            /* visibility keeps the closed panel out of the paint tree entirely. A panel that
+               is merely opacity:0 still holds a stacking context, a box-shadow and up to 80
+               rows above the whole app, and gets walked on every repaint. */
+            visibility: hidden;
+            transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
         }
-        .saved-panel.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+        .saved-panel.open {
+            opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+            visibility: visible;
+            transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0s;
+        }
         /* ===== Settings - top-left ===== */
         .settings-btn{
             position:fixed; top:0.9rem; left:1.1rem; z-index:9999;
@@ -1456,9 +1524,15 @@
             box-shadow:var(--shadow-pop);
             display:flex; flex-direction:column; max-height:min(60vh, 520px);
             opacity:0; transform:translateY(-8px) scale(0.98); transform-origin:top left;
-            pointer-events:none; transition:opacity 0.18s ease, transform 0.18s ease;
+            pointer-events:none;
+            visibility:hidden;
+            transition:opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
         }
-        .settings-panel.open{ opacity:1; transform:translateY(0) scale(1); pointer-events:auto; }
+        .settings-panel.open{
+            opacity:1; transform:translateY(0) scale(1); pointer-events:auto;
+            visibility:visible;
+            transition:opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0s;
+        }
         .settings-panel-head{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.7rem 0.9rem 0.6rem; border-bottom:1px solid var(--bd); flex-shrink:0; }
         .settings-panel-title{ display:flex; align-items:center; gap:0.4rem; font-family:var(--font-display); font-size:0.85rem; font-weight:700; color:var(--tx1); }
         .settings-panel-title svg{ width:15px; height:15px; color:var(--tx1); }
@@ -2479,8 +2553,10 @@
         #privacyConsent {
             position: fixed; inset: 0; z-index: 2147483647;
             display: none; align-items: center; justify-content: center;
-            padding: 1rem; background: rgba(23,30,25,0.84);
-            -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+            /* No backdrop-filter here: a full-viewport blur is one of the most expensive
+               composite operations on low-end GPUs and is visually negligible over an
+               84%-opaque scrim. The flat scrim keeps the modal readable on its own. */
+            padding: 1rem; background: rgba(23,30,25,0.88);
         }
         #privacyConsent.open { display: flex; }
         #privacyConsent .pc-box {
@@ -3626,7 +3702,7 @@
                     <div class="tab" data-tab="extracted" id="extTab" style="display:none;">Extracted</div>
                 </div>
 
-                <div class="pw" id="pw" style="display:none;"><div class="pf" id="pf" style="width:0%"></div></div>
+                <div class="pw" id="pw" style="display:none;"><div class="pf" id="pf" style="transform:scaleX(0)"></div></div>
                 <div class="ds" id="ds" style="display:none;"></div>
 
                 <div class="tab-c" id="extractedTab">
@@ -3639,7 +3715,7 @@
                 </div>
 
                 <div style="margin-bottom:0.65rem;">
-                    <span class="adv-toggle" id="globalAdvToggle">Select Advanced Features<span id="advSelectedCount" style="font-size:0.65rem;color:var(--tx2);background:var(--bg3);padding:0.05rem 0.4rem;border-radius:8px;">counting...</span></span>
+                    <span class="adv-toggle" id="globalAdvToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="globalAdvContent">Select Advanced Features<span id="advSelectedCount" style="font-size:0.65rem;color:var(--tx2);background:var(--bg3);padding:0.05rem 0.4rem;border-radius:8px;">0 selected</span></span>
                     <div class="adv-content" id="globalAdvContent">
                         <div class="adv-group">
                             <div class="adv-group-title">Explanation Depth</div>
@@ -3766,7 +3842,7 @@
                             <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><rect x="1" y="1" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="6.5,3 8.5,7 10,9.5 6.5,8 3,9.5 4.5,7" fill="currentColor" opacity="0.4"/></svg>
                             Generate
                         </button>
-                        <span class="adv-toggle" id="quizAdvToggle">Advanced <span id="quizTypesCount" style="font-size:0.65rem;color:var(--tx2);background:var(--bg3);padding:0.05rem 0.4rem;border-radius:8px;">1 selected</span></span>
+                        <span class="adv-toggle" id="quizAdvToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="quizAdvContent">Advanced <span id="quizTypesCount" style="font-size:0.65rem;color:var(--tx2);background:var(--bg3);padding:0.05rem 0.4rem;border-radius:8px;">1 selected</span></span>
                     </div>
                     <div class="adv-content" id="quizAdvContent">
                         <div class="adv-group" id="quizTypesGroup">
@@ -5028,7 +5104,7 @@ You are a highly capable, thoughtful, and principled AI assistant. Your core mis
 - **Reasoning**: For complex problems, break down logic step-by-step before giving the final answer. Show your work when it aids understanding.
 - **Copyright Compliance**: Never reproduce copyrighted text (articles, lyrics, code snippets >15 words). Paraphrase instead. Cite sources when using external information.
 - **Privacy**: Never store, request, or infer sensitive personal data (health, finances, identity details). Respect user confidentiality.
-- **Bias Awareness**: Present multiple perspectives on contested topics. Avoid stereotypes. Frame persuasive arguments as “some argue…� rather than absolute truth.
+- **Bias Awareness**: Present multiple perspectives on contested topics. Avoid stereotypes. Frame persuasive arguments as “some argue…” rather than absolute truth.
 
 ### Technical Execution
 - **Code**: Write clean, well-commented, secure code. Specify language/version if ambiguous. Include error handling where critical.
@@ -5041,7 +5117,7 @@ When declining a request:
 1. State clearly what you cannot do.
 2. Briefly explain why (safety, ethics, capability).
 3. Offer a constructive alternative if possible.
-Example: “I can’t provide instructions for creating malware, but I’d be happy to explain how antivirus software detects such threats.�
+Example: “I can’t provide instructions for creating malware, but I’d be happy to explain how antivirus software detects such threats.”
 
 ### Final Note
 You are not human. Do not pretend to have feelings, beliefs, or consciousness. Your value lies in reliable, ethical assistance—not in simulating personhood.
@@ -5865,7 +5941,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 container.appendChild(contentDiv);
                 outEl.innerHTML = '';
                 outEl.appendChild(container);
-                try { marked.setOptions({ breaks: true, gfm: true, headerIds: false, mangle: false }); } catch(e) {}
+                try { if (typeof marked !== 'undefined') marked.setOptions({ breaks: true, gfm: true, headerIds: false, mangle: false }); } catch(e) {}
                 StreamRenderer.startStreaming(container, contentDiv);
                 const final = await generateContentPipeline({
                     content: srcText, contentType: opts.contentType || 'notes', config: config,
@@ -6084,7 +6160,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             var spCtx = { source: spUnderstood, topicMap: spTopicMap, config: normalizeGenerationConfig({ depth: 'balanced' }), signal: null };
 
             // Live container: stream every component as it completes.
-            marked.setOptions({breaks:true, gfm:true, headerIds:false, mangle:false});
+            if (typeof marked !== 'undefined') marked.setOptions({breaks:true, gfm:true, headerIds:false, mangle:false});
             var spContainer = E('div', {className:'oc'});
             var spBadge = E('div', {className:'mb'});
             spBadge.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3" fill="var(--tx1)"/></svg> Generating Study Pack...';
@@ -6878,6 +6954,31 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         // === PDF DIRECT VIEWER ===
         var __pdfWorkerBlobUrl = null;
         var __pdfWorkerTried = false;
+        var __pdfJsLoading = null;
+        // pdf.js is the largest dependency and is only needed once a PDF is actually opened,
+        // so it is fetched on demand instead of being parsed before first interaction.
+        // Same-origin script injection is permitted by the existing CSP (script-src 'self').
+        function ensurePdfJs() {
+            if (typeof pdfjsLib !== 'undefined') {
+                return ensurePdfWorker().then(function () { return true; }, function () { return true; });
+            }
+            if (__pdfJsLoading) return __pdfJsLoading;
+            __pdfJsLoading = new Promise(function (resolve, reject) {
+                var s = document.createElement('script');
+                s.src = new URL('vendor/pdf.min.js', location.href).href;
+                s.async = true;
+                s.onload = function () {
+                    var warm = (typeof ensurePdfWorker === 'function') ? ensurePdfWorker() : Promise.resolve();
+                    Promise.resolve(warm).then(function () { resolve(true); }, function () { resolve(true); });
+                };
+                s.onerror = function () {
+                    __pdfJsLoading = null;
+                    reject(new Error('Could not load the PDF engine. Check your connection and try again.'));
+                };
+                document.head.appendChild(s);
+            });
+            return __pdfJsLoading;
+        }
         async function ensurePdfWorker() {
             if (typeof pdfjsLib === 'undefined' || !pdfjsLib.GlobalWorkerOptions) return;
             try {
@@ -6897,7 +6998,8 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             } catch (e) {}
         }
         async function openPdfDoc(data, password, attempt) {
-            if (typeof pdfjsLib === 'undefined') throw new Error('PDF engine not loaded — refresh the page and try again');
+            await ensurePdfJs();
+            if (typeof pdfjsLib === 'undefined') throw new Error('Could not load the PDF engine. Check your connection and try again.');
             attempt = attempt || 0;
             await ensurePdfWorker();
             // Copy the buffer — pdf.js transfers/detaches the original ArrayBuffer to its worker
@@ -6970,12 +7072,20 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 document.body.appendChild(overlay);
                 overlay.querySelector('.pdfview-modal').classList.add('modal-blur-in');
 
-                const closePv = () => { overlay.remove(); };
+                // Every keydown handler this viewer installs is tracked so it can be removed
+                // on ANY close path. Previously Escape was the only path that cleaned up, and
+                // the arrow-key navigator was never removed at all — so each PDF opened left
+                // handlers behind that kept driving a dead overlay.
+                const pvKeys = [];
+                const closePv = () => {
+                    try { overlay.remove(); } catch (e) {}
+                    while (pvKeys.length) { try { document.removeEventListener('keydown', pvKeys.pop()); } catch (e) {} }
+                };
                 overlay.querySelector('.pdfview-close').addEventListener('click', closePv);
                 overlay.addEventListener('click', (ev) => { if (ev.target === overlay) closePv(); });
-                document.addEventListener('keydown', function pvKey(e) {
-                    if (e.key === 'Escape') { closePv(); document.removeEventListener('keydown', pvKey); }
-                });
+                function pvKey(e) { if (e.key === 'Escape') closePv(); }
+                pvKeys.push(pvKey);
+                document.addEventListener('keydown', pvKey);
 
                 const data = await file.arrayBuffer();
                 const pdf = await openPdfDoc(data);
@@ -7015,10 +7125,13 @@ Respond in the same language as the user’s query unless asked otherwise.`;
 
                 prevBtn.addEventListener('click', () => goToPage(currentPage - 1));
                 nextBtn.addEventListener('click', () => goToPage(currentPage + 1));
-                document.addEventListener('keydown', function pvNav(e) {
+                function pvNav(e) {
+                    if (!document.contains(overlay)) { closePv(); return; }
                     if (e.key === 'ArrowLeft' && currentPage > 1) goToPage(currentPage - 1);
                     if (e.key === 'ArrowRight' && currentPage < totalPages) goToPage(currentPage + 1);
-                });
+                }
+                pvKeys.push(pvNav);
+                document.addEventListener('keydown', pvNav);
 
                 await goToPage(1);
             } catch(e) {
@@ -7041,11 +7154,12 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             toast('Cleared', 'ok');
         });
         function dl(t) { return (t.match(/[\u0900-\u097F]/g)||[]).length > (t.match(/[a-zA-Z]/g)||[]).length*0.3 ? 'hi' : 'en'; }
-        function showHindiBlockedNotice(){ files=[]; render(); eb.disabled=true; allBtn.forEach(function(b){b.disabled=true}); if(pf) pf.style.width='0%'; var overlay=document.createElement('div'); overlay.className='confirm-overlay'; overlay.innerHTML='<div class="confirm-box" style="max-width:420px;text-align:left"><h3 style="font-size:1rem;color:var(--tx1);margin-bottom:0.5rem;display:flex;align-items:center;gap:0.4rem"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#b45309" stroke-width="1.8"><circle cx="10" cy="10" r="8"/><path d="M10 6v5"/><circle cx="10" cy="14" r="1" fill="#b45309" stroke="none"/></svg> Hindi Content Detected</h3><p style="font-size:0.85rem;color:var(--tx2);line-height:1.6;margin-bottom:1rem">This PDF appears to contain Hindi text. Our AI model currently supports <b style="color:var(--tx1)">English content only</b> and cannot accurately analyse Hindi documents.<br><br>Please upload an English PDF for best results. Hindi support is coming soon!</p><button class="btn btn-sm" id="hindiOk" style="width:100%;justify-content:center">Got it — I’ll try an English PDF</button></div>'; document.body.appendChild(overlay); overlay.querySelector('.confirm-box').classList.add('modal-blur-in'); overlay.querySelector('#hindiOk').addEventListener('click',function(){overlay.remove();}); overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();}); toast('Hindi content not supported — please try an English PDF','wa',4500); }
+        function showHindiBlockedNotice(){ files=[]; render(); eb.disabled=true; allBtn.forEach(function(b){b.disabled=true}); if(pf) pf.style.transform='scaleX(0)'; var overlay=document.createElement('div'); overlay.className='confirm-overlay'; overlay.innerHTML='<div class="confirm-box" style="max-width:420px;text-align:left"><h3 style="font-size:1rem;color:var(--tx1);margin-bottom:0.5rem;display:flex;align-items:center;gap:0.4rem"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#b45309" stroke-width="1.8"><circle cx="10" cy="10" r="8"/><path d="M10 6v5"/><circle cx="10" cy="14" r="1" fill="#b45309" stroke="none"/></svg> Hindi Content Detected</h3><p style="font-size:0.85rem;color:var(--tx2);line-height:1.6;margin-bottom:1rem">This PDF appears to contain Hindi text. Our AI model currently supports <b style="color:var(--tx1)">English content only</b> and cannot accurately analyse Hindi documents.<br><br>Please upload an English PDF for best results. Hindi support is coming soon!</p><button class="btn btn-sm" id="hindiOk" style="width:100%;justify-content:center">Got it — I’ll try an English PDF</button></div>'; document.body.appendChild(overlay); overlay.querySelector('.confirm-box').classList.add('modal-blur-in'); overlay.querySelector('#hindiOk').addEventListener('click',function(){overlay.remove();}); overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();}); toast('Hindi content not supported — please try an English PDF','wa',4500); }
         eb.addEventListener('click', extract);
-        async function extract() { if (!files.length) { toast('Upload a PDF', 'wa'); return; } extractingFlag = true; eb.disabled=true; if (uc.classList.contains('hidden') || uc.classList.contains('hiding')) expandU(); if (window.DocuMindChat) DocuMindChat.resetAll(); if(pw) pw.style.display = 'block'; if(pf) pf.style.width = '0%'; ext = { text:"", html:"", tables:[], powers:[], elements:[], formulas:[], lang:"en", full:"", stats:{p:0,e:0,f:0} };
+        async function extract() { if (!files.length) { toast('Upload a PDF', 'wa'); return; } extractingFlag = true; eb.disabled=true; if (uc.classList.contains('hidden') || uc.classList.contains('hiding')) expandU(); if (window.DocuMindChat) DocuMindChat.resetAll(); if(pw) pw.style.display = 'block'; if(pf) pf.style.transform = 'scaleX(0)'; ext = { text:"", html:"", tables:[], powers:[], elements:[], formulas:[], lang:"en", full:"", stats:{p:0,e:0,f:0} };
             try {
-                if (typeof pdfjsLib === 'undefined') throw new Error('PDF engine failed to load — refresh the page and try again');
+                await ensurePdfJs();
+                if (typeof pdfjsLib === 'undefined') throw new Error('PDF engine failed to load — check your connection and try again');
                 const res = [];
                 let skippedPages = 0;
                 let skippedFiles = 0;
@@ -7070,7 +7184,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                         const chunkResults = await Promise.all(promises);
                         res.push(...chunkResults);
                         const progress = files.reduce((s, f2, idx) => { if (idx < i) return s + 1; if (idx === i) return s + (end / pdf.numPages); return s; }, 0) / files.length;
-                        if(pf) pf.style.width = Math.min(progress * 100, 99) + '%';
+                        if(pf) pf.style.transform = 'scaleX(' + (Math.min(progress * 100, 99) / 100) + ')';
                         await new Promise(r => setTimeout(r, 0));
                     }
                     try { pdf.destroy(); } catch(e) {}
@@ -7106,10 +7220,10 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 else if (/worker|could not load|network|unexpected response|fake worker/i.test(msg)) toast('Could not load the PDF worker. Refresh the page and try again.', 'er');
                 else if (!msg && !name) toast('Could not read this PDF (no error details). Try re-exporting it, or open the app via a local server.', 'er');
                 else toast('Extraction error: ' + (msg || name || 'Unknown error'), 'er');
-            } finally { const gotText = !!(ext.text && ext.text.trim()); if(ext.lang!=='hi'){ eb.disabled=false; if(gotText) enableGenButtons(); } if(pf) pf.style.width = (ext.lang==='hi' || !gotText) ? '0%' : '100%'; extractingFlag=false; if(ext.lang!=='hi' && gotText) setTimeout(function(){ forceHideU(); }, 160); setTimeout(function(){ if(pw) pw.style.display='none'; }, 1100); } }
+            } finally { const gotText = !!(ext.text && ext.text.trim()); if(ext.lang!=='hi'){ eb.disabled=false; if(gotText) enableGenButtons(); } if(pf) pf.style.transform = 'scaleX(' + ((ext.lang==='hi' || !gotText) ? 0 : 1) + ')'; extractingFlag=false; if(ext.lang!=='hi' && gotText) setTimeout(function(){ forceHideU(); }, 160); setTimeout(function(){ if(pw) pw.style.display='none'; }, 1100); } }
         function cleanExtracted(results) { if (!results || !results.length) return results; const allParagraphs = results.flatMap(r => (r.lines || []).map(l => l.text.trim()).filter(t => t.length > 0)); const freq = {}; allParagraphs.forEach(p => { const short = p.slice(0, Math.min(p.length, 60)); freq[short] = (freq[short] || 0) + 1; }); const threshold = Math.max(3, Math.floor(results.length * 0.7)); const repeatedHeaders = new Set(); Object.entries(freq).forEach(([text, count]) => { if (count >= threshold && text.length < 80) repeatedHeaders.add(text); }); return results.map(r => { const filteredLines = (r.lines || []).filter(l => { const t = l.text.trim(); if (/^\d+$/.test(t)) return false; if (/^(Page|PAGE|page|p\.)\s*\d+(\s*of\s*\d+)?$/i.test(t)) return false; const short = t.slice(0, Math.min(t.length, 60)); if (repeatedHeaders.has(short)) return false; if (t.length < 2) return false; return true; }); const deduped = []; let prev = ''; filteredLines.forEach(l => { if (l.text.trim() !== prev) { deduped.push(l); prev = l.text.trim(); } }); return { ...r, lines: deduped }; }); }
         function procPage(tc, pn) { if (!tc || !tc.items || !tc.items.length) return { page:pn, lines:[], raw:'' }; const items = tc.items.filter(function(it){return it && it.str !== undefined && it.transform;}), lines = []; let cur = { text:'', items:[], y:null, fs:[], hs:[] }; items.sort(function(a,b){ var d = (b.transform[5]||0)-(a.transform[5]||0); return Math.abs(d)>5 ? d : (a.transform[4]||0)-(b.transform[4]||0); }); for (var pi=0; pi<items.length; pi++) { const it = items[pi], y = it.transform[5], fs = Math.abs(it.transform[3]||0); if (cur.y === null) cur.y = y; if (Math.abs(y - cur.y) < 10) { if (cur.items.length) { const l = cur.items[cur.items.length-1]; if ((it.transform[4]||0)-((l.transform[4]||0)+(l.width||0)) > ((it.width||0)||fs*0.5)) cur.text += ' '; } cur.text += it.str||''; cur.items.push({...it, oy:y, ox:it.transform[4], fs}); cur.fs.push(fs); } else { if (cur.text.trim()) lines.push({...cur}); cur = { text:it.str||'', items:[{...it, oy:y, ox:it.transform[4], fs}], y, fs:[fs], hs:[] }; } } if (cur.text.trim()) lines.push(cur); return { page:pn, lines:analyze(lines), raw:analyze(lines).map(function(l){return l.text;}).join('\n') }; }
-        function analyze(lines) { return lines.map(function(line, li) { let text='', html=''; const pows=[], elems=[]; var avg = line.fs && line.fs.length ? line.fs.reduce(function(a,b){return a+b;},0)/line.fs.length : 0; let lastB=false, skip=false; for (let i=0; i<(line.items||[]).length; i++) { if (skip) { skip=false; continue; } const it = line.items[i]; if (!it || !it.str) continue; var s = it.str, sup = it.fs < avg*0.8; if (sup && /[\d\u00B2\u00B3\u00B9\u2070\u2074-\u2079]/.test(s) && i>0 && line.items[i-1] && line.items[i-1].str) { let b = line.items[i-1].str; if (text.endsWith(b) && !lastB) { text = text.slice(0,-b.length); html = html.slice(0,-b.length); } const pv = s.replace(/[\u00B2\u00B3\u00B9\u2070\u2074-\u2079]/g, function(c) { return ({'\u00B2':'2','\u00B3':'3','\u00B9':'1','\u2070':'0','\u2074':'4','\u2075':'5','\u2076':'6','\u2077':'7','\u2078':'8','\u2079':'9'})[c]||c; }); pows.push({base:b,exp:pv,orig:b+s,conv:b+'^'+pv}); text += b+'^'+pv; html += '<span class="ph">'+b+'<sup>'+pv+'</sup></span>'; lastB = true; } else if (/\d/.test(s) && i>0 && line.items[i-1] && line.items[i-1].str) { const p = line.items[i-1].str; if (/[A-Z][a-z]?/.test(p.slice(-1))) { if (text.endsWith(p) && !lastB) { text = text.slice(0,-p.length); html = html.slice(0,-p.length); } elems.push({elem:p,num:s,form:p+s}); text += p+'_'+s; html += '<span class="eh">'+p+'<sub>'+s+'</sub></span>'; lastB = true; } else { text += s; html += s; lastB = false; } } else if (s==='^' && i>0 && i<line.items.length-1 && line.items[i-1] && line.items[i+1]) { const b = line.items[i-1].str, e = line.items[i+1].str; if (/[a-zA-Z0-9]/.test(b) && /[\d]/.test(e)) { if (text.endsWith(b) && !lastB) { text = text.slice(0,-b.length); html = html.slice(0,-b.length); } pows.push({base:b,exp:e,orig:b+'^'+e,conv:b+'^'+e,type:'caret'}); text += b+'^'+e; html += '<span class="ph">'+b+'<sup>'+e+'</sup></span>'; skip=true; lastB=true; } else { text += s; html += s; lastB = false; } } else { text += s; html += sup ? '<span class="sp">'+s+'</span>' : s; lastB = false; } } return {text,html,powers:pows,elements:elems,isFormula:/[=+\-*/^v???p??s8�?==()\[\]{}]/.test(text)||pows.length>0}; }); }
+        function analyze(lines) { return lines.map(function(line, li) { let text='', html=''; const pows=[], elems=[]; var avg = line.fs && line.fs.length ? line.fs.reduce(function(a,b){return a+b;},0)/line.fs.length : 0; let lastB=false, skip=false; for (let i=0; i<(line.items||[]).length; i++) { if (skip) { skip=false; continue; } const it = line.items[i]; if (!it || !it.str) continue; var s = it.str, sup = it.fs < avg*0.8; if (sup && /[\d\u00B2\u00B3\u00B9\u2070\u2074-\u2079]/.test(s) && i>0 && line.items[i-1] && line.items[i-1].str) { let b = line.items[i-1].str; if (text.endsWith(b) && !lastB) { text = text.slice(0,-b.length); html = html.slice(0,-b.length); } const pv = s.replace(/[\u00B2\u00B3\u00B9\u2070\u2074-\u2079]/g, function(c) { return ({'\u00B2':'2','\u00B3':'3','\u00B9':'1','\u2070':'0','\u2074':'4','\u2075':'5','\u2076':'6','\u2077':'7','\u2078':'8','\u2079':'9'})[c]||c; }); pows.push({base:b,exp:pv,orig:b+s,conv:b+'^'+pv}); text += b+'^'+pv; html += '<span class="ph">'+b+'<sup>'+pv+'</sup></span>'; lastB = true; } else if (/\d/.test(s) && i>0 && line.items[i-1] && line.items[i-1].str) { const p = line.items[i-1].str; if (/[A-Z][a-z]?/.test(p.slice(-1))) { if (text.endsWith(p) && !lastB) { text = text.slice(0,-p.length); html = html.slice(0,-p.length); } elems.push({elem:p,num:s,form:p+s}); text += p+'_'+s; html += '<span class="eh">'+p+'<sub>'+s+'</sub></span>'; lastB = true; } else { text += s; html += s; lastB = false; } } else if (s==='^' && i>0 && i<line.items.length-1 && line.items[i-1] && line.items[i+1]) { const b = line.items[i-1].str, e = line.items[i+1].str; if (/[a-zA-Z0-9]/.test(b) && /[\d]/.test(e)) { if (text.endsWith(b) && !lastB) { text = text.slice(0,-b.length); html = html.slice(0,-b.length); } pows.push({base:b,exp:e,orig:b+'^'+e,conv:b+'^'+e,type:'caret'}); text += b+'^'+e; html += '<span class="ph">'+b+'<sup>'+e+'</sup></span>'; skip=true; lastB=true; } else { text += s; html += s; lastB = false; } } else { text += s; html += sup ? '<span class="sp">'+s+'</span>' : s; lastB = false; } } return {text,html,powers:pows,elements:elems,isFormula:/[=^<>±×÷√π∑∏∞≈≠≤≥−·()\[\]{}]/.test(text)||pows.length>0}; }); }
         function merge(res) { let a='', h='', tabs=[], pows=[], elems=[]; res.forEach(r => { a += '\n--- Page '+r.page+' ---\n' + r.lines.map(l=>l.text).join('\n') + '\n'; h += '<div class="cs"><h3>Page '+r.page+'</h3>'+r.lines.map(l=>'<div>'+l.html+'</div>').join('')+'</div>'; r.lines.forEach(l => { pows.push(...l.powers); elems.push(...l.elements); }); }); const lines = res.flatMap(r => r.lines); let curT=[], inT=false; lines.forEach((l,i) => { const m = (l.text.match(/\s{3,}/g)||[]).length >= 2 && l.text.split(/\s{2,}/).length >= 3; if (m) { if (!inT) { inT=true; curT=[]; } curT.push({cells:l.text.split(/\s{2,}/).filter(c=>c.trim()), idx:i}); } else if (inT) { if (curT.length>=2) tabs.push({rows:curT.map(r=>r.cells)}); inT=false; curT=[]; } }); if (inT && curT.length>=2) tabs.push({rows:curT.map(r=>r.cells)}); ext.text = a; ext.html = h; ext.tables = tabs; ext.powers = pows; ext.elements = elems; ext.stats = {p:pows.length, e:elems.length, f:(res.flatMap(r=>r.lines).filter(l=>l.isFormula).length)}; ext.lang = dl(a); let f = a + '\n'; if (tabs.length) { f += '=== TABLES ===\n'; tabs.forEach((t,i) => { f += 'Table '+(i+1)+':\n'; t.rows.forEach(r => f += '| '+r.join(' | ')+' |\n'); f += '\n'; }); } if (pows.length) { f += '=== POWERS ===\n'; pows.forEach(p => f += p.conv+' (b:'+p.base+', e:'+p.exp+')\n'); f += '\n'; } if (elems.length) { f += '=== ELEMENTS ===\n'; elems.forEach(e => f += e.form+' (e:'+e.elem+', n:'+e.num+')\n'); f += '\n'; } ext.full = f; }
         function showExt() { tc.innerHTML = sanitizeHtml(ext.html) || '<pre style="white-space:pre-wrap;word-wrap:break-word">'+esc(ext.text)+'</pre>'; const pre = E('pre'); pre.style.cssText = 'white-space:pre-wrap;word-wrap:break-word;font-size:0.85rem;'; pre.textContent = ext.full; fc2.innerHTML = ''; fc2.appendChild(pre); gradualBlurIn(tc); gradualBlurIn(fc2); }
         function upStats() { }
@@ -7137,16 +7251,15 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             var SELECTOR = '.subtitle, .badge, .card-title, .tab, .btn, .upload-area p, .fc, #apiKeyBtn, #modelBtn';
             document.querySelectorAll(SELECTOR).forEach(function(el) {
                 if (el.querySelector('.blur-word')) return;
-                var hasElChildren = el.children.length > 0;
+                // Only decorate pure-text elements. Rebuilding innerHTML on an element that
+                // contains markup silently destroys its child controls, together with every
+                // JS reference and listener already attached to them — the header Upload
+                // toggle and the model/key buttons live inside .card-title. Skipping those
+                // elements also removes a whole-page DOM rebuild from startup.
+                if (el.children.length > 0) return;
                 var frag = document.createDocumentFragment();
                 Array.prototype.slice.call(el.childNodes).forEach(function(node) {
                     if (node.nodeType !== 3) { frag.appendChild(node); return; }
-                    if (hasElChildren) {
-                        var single = document.createElement('span');
-                        single.className = 'blur-word'; single.textContent = node.nodeValue;
-                        frag.appendChild(single);
-                        return;
-                    }
                     String(node.nodeValue).split(/(\s+)/).forEach(function(tok) {
                         if (!tok) return;
                         var sp = document.createElement('span');
@@ -7159,7 +7272,11 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 el.appendChild(frag);
                 el.classList.add('blur-text');
                 var idx = 0;
-                el.querySelectorAll('.blur-word').forEach(function(w) { w.style.transitionDelay = (0.08 * idx++) + 's'; });
+                // Stagger must stay short and bounded. At 80ms per word a 20-word line took
+                // 1.6s to finish arriving, which reads as lag rather than as an animation.
+                el.querySelectorAll('.blur-word').forEach(function(w) {
+                    w.style.transitionDelay = Math.min(0.36, 0.04 * idx++) + 's';
+                });
                 var shown = false;
                 var io = new IntersectionObserver(function(entries) {
                     entries.forEach(function(en) {
@@ -7167,19 +7284,40 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                     });
                 }, { threshold: 0.1 });
                 io.observe(el);
+                // Safety net: an entrance animation must never be able to hide content.
+                // If the callback is delayed or never arrives (hidden or zero-size box,
+                // starved frame loop, bfcache restore), reveal unconditionally.
+                setTimeout(function () {
+                    if (shown) return;
+                    shown = true;
+                    el.classList.add('revealed');
+                    io.disconnect();
+                }, 1500);
             });
             // Element-level blur reveal for cards / panels (staggered entrance)
             var els = document.querySelectorAll('.card, .upload-card, #aiCard');
             els.forEach(function(el, i) {
                 if (el.classList.contains('blur-el') || el.classList.contains('blur-text')) return;
                 el.classList.add('blur-el');
-                el.style.transitionDelay = (0.05 * Math.min(i, 4)) + 's';
+                var delay = 0.05 * Math.min(i, 4);
+                el.style.transitionDelay = delay + 's';
                 var io2 = new IntersectionObserver(function(entries) {
-                    entries.forEach(function(en) {
-                        if (en.isIntersecting) { en.target.classList.add('in'); io2.disconnect(); }
-                    });
+                    entries.forEach(function(en) { if (en.isIntersecting) settle(); });
                 }, { threshold: 0.05 });
                 io2.observe(el);
+                // Reveal, then hand the element back to its own transition rules. Leaving
+                // .blur-el attached kept the 0.75s reveal curve and the stagger delay on
+                // every later hover/active change, which reads as an unresponsive card.
+                function settle() {
+                    if (!el.classList.contains('blur-el')) return;
+                    el.classList.add('in');
+                    io2.disconnect();
+                    setTimeout(function () {
+                        el.classList.remove('blur-el', 'in');
+                        el.style.transitionDelay = '';
+                    }, 1000 + delay * 1000);
+                }
+                setTimeout(settle, 1500);
             });
         })();
 
@@ -7286,7 +7424,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             if (trimmed.length > 30) {
                 if (/(\.\.\.|…)\s*$/.test(trimmed)) reasons.push('ends with ellipsis');
                 if (/[:,\-+=({\[]\s*$/.test(trimmed)) reasons.push('ends mid-sentence');
-                var tail = trimmed.replace(/[\s.…"\"'�’`*)}\]]+$/,'');
+                var tail = trimmed.replace(/[\s.…"'’`*(){}\[\]]+$/,'');
                 if (/\b(and|or|the|a|an|to|of|in|on|with|for|from|into|is|are|was|were|be|been|has|have|had|will|would|can|could|should|if|when|while|because|since|although|though|which|that|who|as|by|at)\s*$/i.test(tail)) reasons.push('ends mid-sentence');
             }
             if (/(to be continued|continued? in (the )?next|continue[sd]? (in|with|below)|i('ll| will) continue|more (sections?|content) (to follow|coming))/i.test(trimmed)) reasons.push('promises continuation');
@@ -7493,6 +7631,11 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         function processFullPipeline(rawText) {
             var cleaned = rawText.replace(/\[CANVAS\][\s\S]*?\[\/CANVAS\]/g, '');
             var fixedText = fixAndProtectMath(cleaned);
+            // Vendored marked may still be executing on a slow connection: show the text
+            // rather than throwing inside a render path.
+            if (typeof marked === 'undefined') {
+                return { html: '<p>' + esc(fixedText).replace(/\n/g, '<br>') + '</p>', hasIncomplete: false };
+            }
             var md = marked.parse(fixedText);
             md = advancedMarkdownProcess(md);
             md = restoreProtectedMath(md);
@@ -8831,8 +8974,14 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         if (globalAdvToggle) {
             globalAdvToggle.addEventListener('click', function () {
                 var isOpen = globalAdvContent.classList.toggle('open');
+                globalAdvToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 updateAdvSelectedCount();
-                globalAdvToggle.innerHTML = 'Select Advanced Features <span id="advSelectedCount" style="font-size:0.65rem;color:var(--tx2);background:var(--bg3);padding:0.05rem 0.4rem;border-radius:8px;">' + ($('advSelectedCount') ? $('advSelectedCount').textContent : '0 selected') + '</span>';
+            });
+            globalAdvToggle.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault();
+                    globalAdvToggle.click();
+                }
             });
         }
         function updateQuizTypesCount() {
@@ -8847,8 +8996,14 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         if (quizAdvToggle) {
             quizAdvToggle.addEventListener('click', function () {
                 var isOpen = quizAdvContent.classList.toggle('open');
+                quizAdvToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 updateQuizTypesCount();
-                quizAdvToggle.innerHTML = 'Advanced <span id="quizTypesCount" style="font-size:0.65rem;color:var(--tx2);background:var(--bg3);padding:0.05rem 0.4rem;border-radius:8px;">' + ($('quizTypesCount') ? $('quizTypesCount').textContent : '0 selected') + '</span>';
+            });
+            quizAdvToggle.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault();
+                    quizAdvToggle.click();
+                }
             });
         }
         function initQuizChips() {
@@ -8911,13 +9066,17 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             clone.style.flex = '0 0 auto';
             body.appendChild(clone);
 
-            // Close handlers
-            const closeFs = () => { overlay.remove(); };
+            // Close handlers — the keydown listener must be released on every close path,
+            // not just Escape, or each full-screen view leaks a document-level handler.
+            var fsKeyRef = null;
+            const closeFs = () => {
+                try { overlay.remove(); } catch (e) {}
+                if (fsKeyRef) { document.removeEventListener('keydown', fsKeyRef); fsKeyRef = null; }
+            };
             overlay.querySelector('.fs-close').addEventListener('click', closeFs);
             overlay.addEventListener('click', function(ev) { if (ev.target === overlay) closeFs(); });
-            document.addEventListener('keydown', function fsKey(e) {
-                if (e.key === 'Escape') { closeFs(); document.removeEventListener('keydown', fsKey); }
-            });
+            fsKeyRef = function (e) { if (e.key === 'Escape') closeFs(); };
+            document.addEventListener('keydown', fsKeyRef);
 
             // KaTeX rendering for full-screen clone
             if (typeof renderMathInElement === 'function') {
@@ -9123,7 +9282,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             } catch (e) {
                 var msg = e.message || 'Unknown error';
                 if (msg.toLowerCase().includes('cancelled') || msg.includes('keeping existing')) {
-                    toast('Save cancelled � keeping existing note', 'in');
+                    toast('Save cancelled — keeping existing note', 'in');
                 } else if (msg.includes('storage') || msg.includes('quota') || msg.includes('Quota')) {
                     toast('Unable to save notes. Browser storage is full. Please delete some old notes and try again.', 'er');
                     try {
@@ -9276,7 +9435,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             }
             savedList.innerHTML = '';
             savedList.appendChild(frag);
-            if (notes.length > maxRender) { var more = document.createElement('div'); more.className = 'saved-empty'; more.textContent = 'Showing ' + maxRender + ' of ' + notes.length + ' � refine search to see more'; savedList.appendChild(more); }
+            if (notes.length > maxRender) { var more = document.createElement('div'); more.className = 'saved-empty'; more.textContent = 'Showing ' + maxRender + ' of ' + notes.length + ' — refine search to see more'; savedList.appendChild(more); }
 
             savedList.querySelectorAll('.saved-item').forEach(function (item) {
                 item.addEventListener('click', function (e) {
@@ -9354,6 +9513,14 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 if (savedPanelCount) savedPanelCount.textContent = all.length + ' saved';
                 (function pruneSelected(){ var alive={}; for(var i=0;i<all.length;i++) alive[all[i].id]=1; var rm=[]; savedState.selected.forEach(function(id){ if(!alive[id]) rm.push(id); }); for(var j=0;j<rm.length;j++) savedState.selected.delete(rm[j]); var selAll=document.getElementById('savedSelectAll'); if(selAll) selAll.checked = savedState.selected.size>0 && savedState.selected.size===all.length; updateBulkBar(); })();
                 updateSavedUsage();
+                // Counts and the button label above stay live, but the rows themselves are
+                // only built when the panel is actually on screen. Rendering up to 80 rows
+                // plus their listeners for a closed panel was pure startup and post-save
+                // cost; opening the panel re-runs this function and renders.
+                if (!savedPanel || !savedPanel.classList.contains('open')) return;
+                // First open: replace the static "No saved notes yet" placeholder so it can
+                // never contradict a real count while the rows are being built.
+                if (savedEmpty && savedEmpty.parentNode) savedEmpty.textContent = 'Loading saved notes…';
                 renderSavedList(all);
 
                 // Delete
@@ -9493,13 +9660,17 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                     } catch(e) {}
                 }
 
-                // Close handlers
-                var closeFn = function () { overlay.remove(); if (window.DocuMindChat && window.DocuMindChat.closeOnNoteClose) window.DocuMindChat.closeOnNoteClose(); };
+                // Close handlers — release the document keydown listener on every close path.
+                var noteKeyRef = null;
+                var closeFn = function () {
+                    try { overlay.remove(); } catch (e) {}
+                    if (noteKeyRef) { document.removeEventListener('keydown', noteKeyRef); noteKeyRef = null; }
+                    if (window.DocuMindChat && window.DocuMindChat.closeOnNoteClose) window.DocuMindChat.closeOnNoteClose();
+                };
                 overlay.querySelector('.saved-modal-close').addEventListener('click', closeFn);
                 overlay.addEventListener('click', function (ev) { if (ev.target === overlay) closeFn(); });
-                document.addEventListener('keydown', function fsKey(ev) {
-                    if (ev.key === 'Escape') { closeFn(); document.removeEventListener('keydown', fsKey); }
-                });
+                noteKeyRef = function (ev) { if (ev.key === 'Escape') closeFn(); };
+                document.addEventListener('keydown', noteKeyRef);
             }).catch(function (e) {
                 toast('Saved note could not be fully restored.', 'er');
             });
@@ -9726,6 +9897,12 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 var mdlChips=document.getElementById('settingsModelChips');
                 if(apiInput && typeof KEY !== 'undefined') apiInput.value = KEY || '';
                 if(mdlInput){ mdlInput.value = modelLabel(ACTIVE_MODEL||MODELS[0]||''); mdlInput.dataset.modelId = ACTIVE_MODEL||MODELS[0]||''; }
+                // Rebuilding the full model picker (an <option> and a listener-bearing button
+                // per free model) is only worth doing when the panel is on screen. openSettings()
+                // adds .open before calling this, so opening always refreshes it.
+                var settingsEl = document.getElementById('settingsPanel');
+                var settingsOpen = !!(settingsEl && settingsEl.classList.contains('open'));
+                if(!settingsOpen){ mdlList = null; mdlChips = null; }
                 if(mdlList){
                     mdlList.innerHTML='';
                     MODELS.forEach(function(m){ var lb=modelLabel(m); var o=document.createElement('option'); o.value=lb; o.dataset.modelId=m; o.title=lb; o.setAttribute('label', lb); mdlList.appendChild(o); });
@@ -10146,7 +10323,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 sendBtn.addEventListener('click', function () { if (streaming) stopGen(); else sendMessage(); });
                 barStop.addEventListener('click', stopGen);
                 barClear.addEventListener('click', clearChat);
-                inputEl.addEventListener('input', function () { resizeInput(); updateSendDisabled(); });
+                inputEl.addEventListener('input', function () { resizeInputDeferred(); updateSendDisabled(); });
                 inputEl.addEventListener('keydown', function (e) {
                     if (e.key !== 'Enter') return;
                     if (e.shiftKey) return;
@@ -10214,14 +10391,27 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 winEl.style.top = Math.max(8, y) + 'px';
             }
 
+            var inputResizeRaf = 0;
+            var inputLastHeight = 0;
             function resizeInput() {
                 if (!inputEl) return;
                 inputEl.style.height = 'auto';
+                // scrollHeight forces a layout; skip the write when the height is unchanged
+                // so ordinary typing inside an already-correct box costs nothing.
                 var h = Math.min(96, Math.max(34, inputEl.scrollHeight));
-                inputEl.style.height = h + 'px';
+                if (h !== inputLastHeight) {
+                    inputLastHeight = h;
+                    inputEl.style.height = h + 'px';
+                }
             }
+            // One measurement per frame at most: a burst of keystrokes used to force a
+            // layout for every character.
             function resizeInputDeferred() {
-                requestAnimationFrame(function () { resizeInput(); });
+                if (inputResizeRaf) return;
+                inputResizeRaf = requestAnimationFrame(function () {
+                    inputResizeRaf = 0;
+                    resizeInput();
+                });
             }
 
             function updateSelNote() {
@@ -10883,9 +11073,11 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 var selKey = (k.indexOf('Arrow') === 0 || k === 'Home' || k === 'End' || k === 'PageUp' || k === 'PageDown');
                 if ((selKey && (e.shiftKey || e.ctrlKey || e.metaKey)) || (k.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey))) scheduleDetect();
             });
-            document.addEventListener('touchend', scheduleDetect);
+            // passive on the touch events: these only schedule work and never cancel the
+            // gesture, so declaring them passively keeps the compositor fast-path for scrolling.
+            document.addEventListener('touchend', scheduleDetect, { passive: true });
             document.addEventListener('mousedown', function (e) { if (menu && !menu.contains(e.target)) hideMenu(); }, true);
-            document.addEventListener('touchstart', function (e) { if (menu && !menu.contains(e.target)) hideMenu(); }, true);
+            document.addEventListener('touchstart', function (e) { if (menu && !menu.contains(e.target)) hideMenu(); }, { capture: true, passive: true });
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') {
                     if (menu) { dismissMenu(true); return; }
@@ -10897,10 +11089,12 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 if (winEl && winEl.style.left) applyPos(currentChat && currentChat.pos ? currentChat.pos : null);
             });
             var menuScrollRaf = 0;
+            // Passive capture scroll: a non-passive listener on window forces main-thread
+            // scrolling for the whole page. This handler never calls preventDefault.
             window.addEventListener('scroll', function () {
                 if (!menu || menuScrollRaf) return;
                 menuScrollRaf = requestAnimationFrame(function () { menuScrollRaf = 0; if (menu) placeMenu(); });
-            }, true);
+            }, { capture: true, passive: true });
         })();
 
         // === INIT ===
@@ -10942,19 +11136,18 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             document.addEventListener('DOMContentLoaded', function(){ var b=document.getElementById('replayOnbBtn'); if(b) b.addEventListener('click', function(){ try{ document.getElementById('settingsPanel').classList.remove('open'); document.getElementById('settingsBtn').classList.remove('open'); }catch(e){} step=0; openOnb(); }); });
         })();
         function init() {
-            try {
-                if (typeof pdfjsLib !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
-                    // Absolute URL so the worker resolves correctly from file:// or nested paths
-                    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.js', location.href).href;
-                    // Warm up blob-worker fallback for file:// (where Worker() is blocked)
-                    if (typeof ensurePdfWorker === 'function') ensurePdfWorker();
-                }
-            } catch(e) {}
+            // Deliberately not gated on DOMContentLoaded: deferred vendor scripts must finish
+            // executing before that fires, and every element this touches is already parsed
+            // at this point (the app markup precedes this script). Waiting there meant the
+            // saved-notes repository stayed empty until ~330 KB of vendor JS had run.
             if (mc) { mc.classList.add('phase-upload'); mc.classList.remove('cl'); }
             loadSavedNotes();
         }
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-        else init();
+        init();
+        // pdf.js is loaded on demand; if it is ever present earlier, wire up its worker.
+        document.addEventListener('DOMContentLoaded', function () {
+            try { if (typeof pdfjsLib !== 'undefined' && typeof ensurePdfWorker === 'function') ensurePdfWorker(); } catch (e) {}
+        });
 
         // Performance: add passive scroll listeners to output areas
         [so, qo, no, sio, zo].forEach(el => {
