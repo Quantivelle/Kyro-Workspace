@@ -28,3 +28,14 @@ test('sitemap contains the canonical HTML pages only', () => {
   const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
   assert.deepEqual(locations.sort(), pages.map(p=>base+(p==='index.html'?'':p)).sort());
 });
+test('product branding and README launch assets stay consistent', () => {
+  for (const page of [...pages, 'README.md', 'llms.txt', 'robots.txt']) {
+    const text = fs.readFileSync(page, 'utf8');
+    assert.doesNotMatch(text, /Kyro-Workspace I\b/i, `${page}: outdated product name`);
+  }
+  const readme = fs.readFileSync('README.md', 'utf8');
+  assert.ok(readme.includes(`href="${base}"`));
+  assert.ok(readme.includes('Branding/launch-button.svg'));
+  assert.ok(fs.existsSync('Branding/launch-button.svg'));
+  assert.ok(fs.existsSync('Branding/Logo horizontal curved.png'));
+});

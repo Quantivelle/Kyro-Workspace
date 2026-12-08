@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="66" viewBox="0 0 300 66" role="img" aria-label="Open Kyro-Workspace">
+  <defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe89e"/><stop offset="1" stop-color="#f3c955"/></linearGradient></defs>
+  <rect x="1" y="1" width="298" height="64" rx="20" fill="#171e19"/>
+  <rect x="6" y="6" width="288" height="54" rx="16" fill="url(#gold)"/>
+  <circle cx="38" cy="33" r="17" fill="#171e19"/>
+  <path d="M38 22l2.6 7.4L48 32l-7.4 2.6L38 42l-2.6-7.4L28 32l7.4-2.6z" fill="#ffe89e"/>
+  <text x="65" y="30" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#171e19">OPEN THE WORKSPACE</text>
+  <text x="65" y="45" font-family="Arial, sans-serif" font-size="10" letter-spacing="1.1" fill="#3b433d">YOUR NEXT STUDY SESSION</text>
+  <path d="M252 33h20m-7-7 7 7-7 7" fill="none" stroke="#171e19" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

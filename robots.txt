@@ -1,4 +1,4 @@
-# robots.txt for Kyro-Workspace I
+# robots.txt for Kyro-Workspace
 # https://quantivelle.github.io/Kyro-Workspace/
 
 User-agent: *

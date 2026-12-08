@@ -1,215 +1,105 @@
 <div align="center">
 
-<img src="./Branding/Logo%20horizontal%20curved.png" alt="Quantivelle — Kyro-Workspace I" width="620">
+<img src="Branding/Logo%20horizontal%20curved.png" alt="Quantivelle logo" width="560">
 
-# Kyro-Workspace I
+# Kyro-Workspace
 
-**Your local-first AI study partner that turns any PDF into summaries, notes, quizzes, and flashcards.**
+**A local-first AI study workspace for turning PDFs into summaries, notes, quizzes and flashcards.**
 
-[![Open Kyro-Workspace I](https://img.shields.io/badge/Try%20it%20Live-Open%20Kyro-Workspace%20I-4f46e5?style=for-the-badge&logo=githubpages&logoColor=white)](https://quantivelle.github.io/Kyro-Workspace/)
+<a href="https://quantivelle.github.io/Kyro-Workspace/"><img src="Branding/launch-button.svg" alt="Open Kyro-Workspace" width="300"></a>
 
-**👉 Click above and start using it right now — no install, no signup, no waiting.**
----
+[Open the live site](https://quantivelle.github.io/Kyro-Workspace/) · [How it works](#how-it-works) · [Run locally](#run-locally) · [Privacy](#privacy--security)
 
-Hey there! I'm glad you found your way here. Let me walk you through what you're looking at.
-
-**Kyro-Workspace I** is a document learning platform that lives entirely inside your browser. You hand it a PDF, and it hands you back summaries, study notes, quizzes, flashcards, and plain-English explanations — all powered by AI.
-
-Here's the part you'll appreciate: everything runs locally. We extract your PDF's text with [pdf.js](https://mozilla.github.io/pdf.js/) right on your machine, then send it straight from *your* browser to [OpenRouter](https://openrouter.ai/) models. There are no accounts, no backend servers, and no tracking. Your API key and your saved notes never leave your device.
-
-You don't need to install anything. You don't need to configure anything. Just open the link above — the landing page explains the product and one click takes you straight into the tool.
-
-The site is split in two: **`index.html`** is the public landing page (what the tool does, how it works, FAQ, and the **Launch Tool** button), and **`app.html`** is the application itself. Both are plain static files with no build step.
+<sub>No Kyro account · Local PDF extraction · Your own OpenRouter API key</sub>
 
 </div>
 
 ---
 
-## Table of contents
+## Your document, your study plan
 
-- [Pages](#pages)
-- [What you can do](#what-you-can-do)
-- [How it works for you](#how-it-works-for-you)
-- [Tech stack](#tech-stack)
-- [Run it locally](#run-it-locally)
-- [Project structure](#project-structure)
-- [Security](#security)
-- [Privacy](#privacy)
-- [Browser support](#browser-support)
-- [License](#license)
-- [Trademark](#trademark)
+Kyro-Workspace is a browser-based learning tool for working with PDF text. Add a document, choose how you want to study, and generate material you can review and save locally. The application is static: there is no build step or Kyro backend.
 
----
+| Start with | Create | Revisit |
+| :--- | :--- | :--- |
+| One or more PDFs | Summaries, notes and explanations | Locally saved notes and chat |
+| A question or topic | Quizzes and flashcards | Search, folders, tags and pins |
+| A longer reading session | Study packs and learning paths | An inline PDF viewer |
 
-## Pages
+### Built for active learning
 
-The site is a set of static pages with no build step:
+- **Understand:** summaries, document Q&A and plain-English explanations.
+- **Practice:** quizzes, flashcards, exam-focused analysis and comparison tables.
+- **Organize:** locally saved notes with search, folders, tags and pinning.
+- **Explore:** an AI assistant, text-selection actions and optional self-review.
 
-| Page | Purpose |
-| --- | --- |
-| `index.html` | SEO landing page — what the tool does, how it works, FAQ, and a prominent **Launch Tool** button into `app.html`. |
-| `app.html` | The application itself — upload, extract, generate, save. |
-| `privacy.html` | Privacy policy. |
-| `trademarks.html` | Trademark guidelines. |
-| `license.html` | Apache 2.0 license (rendered). |
+> **Best results:** use English PDFs with selectable text. Image-only scans may not yield usable text; OCR is not included. Hindi documents are currently declined. AI responses can be incomplete or inaccurate, so check important results against the source.
 
----
+## Get started
 
-## What you can do
+1. Open the [live site](https://quantivelle.github.io/Kyro-Workspace/) and select **Launch Tool**.
+2. Review the privacy notice and add one or more PDFs.
+3. Add your own [OpenRouter API key](https://openrouter.ai/keys) in Settings to use AI features. An OpenRouter account may be required.
+4. Extract the document text, select a mode and generate your study material.
 
-### Handle your documents your way
+The app is free to use. OpenRouter offers free models, but availability and rate limits can change, and paid models or usage may incur charges under your OpenRouter account. Check the selected model and provider pricing before use.
 
-- You get a multi-file PDF library with drag-and-drop upload — drop in as many documents as you like.
-- Text extraction happens locally, with layout, tables and element detection preserved.
-- Hindi PDFs are detected automatically and politely declined, because only English documents are supported for now.
-- You can read the original PDF inline, with full page navigation.
+## How it works
 
-### Let the AI do the heavy lifting
+1. **Extract locally.** pdf.js reads your PDF in the browser. The PDF file itself is not uploaded by Kyro-Workspace.
+2. **Generate with your key.** When you use an AI feature, extracted text, your prompts and relevant chat context are sent directly to OpenRouter. Long content may be truncated.
+3. **Read and save.** Responses are rendered as Markdown with math support. Notes and settings are stored in your browser, using IndexedDB with a localStorage fallback for notes.
 
-- **Summary** — you get a structured breakdown of the whole document.
-- **Q&A** — you ask a question, it answers from the actual extracted content.
-- **Study notes** — you get full notes you can style, file into folders, tag, and search.
-- **Simplification** — you get complex passages rewritten in plain English.
-- **Quizzes** — you can test yourself with MCQ, true/false, fill-in, case study, and HOTS questions.
-- **Flashcards** — you revise with active recall, revision, and exam-brainstorm modes.
-- **Study pack** — you get everything at once with one click.
-- **Knowledge gap analysis** — you receive a learning path based on what the content actually covers.
-- **Exam optimizer** — you get an exam-focused analysis of your material.
-- **Comparison tables** — you can view topics side by side.
-- **AI chat assistant** — you get a floating helper with text-selection actions, per-note chat history, and regeneration.
-- **Self-review** — you can optionally ask the AI to verify its own output against the source.
+An internet connection is required to load the hosted site and use AI generation. Once the page is loaded, you can review local content without an AI connection; offline loading after a reload is not guaranteed.
 
-### Keep control of your work
+## Privacy & security
 
-- Your notes are saved locally in IndexedDB, with folders, tags, pin, rename, and bulk actions.
-- Your API key stays in `localStorage` only.
-- Your chat history is persisted per note.
-- You get an optional onboarding tour and a settings panel whenever you want them.
+- Your PDF file is processed locally; AI requests send document text and prompts to OpenRouter and its providers, subject to their policies.
+- Your API key is stored in browser localStorage and sent to OpenRouter to authenticate requests. Keep your device and browser profile secure.
+- Notes and chat data are stored locally. Clearing browser site data can remove them; **Settings → Clear All Data** removes Kyro's stored data after confirmation.
+- The app uses DOMPurify to sanitize rendered content and a Content Security Policy to restrict resource loading. No application-level analytics are included.
+- The app also requests model information from OpenRouter. Hosting and external services receive normal network information, such as your IP address.
 
----
+Read the [privacy policy](privacy.html) before using sensitive documents.
 
-## How it works for you
+## Run locally
 
-1. You drop one or more PDFs into the browser.
-2. pdf.js extracts the text locally — nothing is uploaded to any server.
-3. The extracted text is truncated, optionally combined with your own prompt, and sent directly from your browser to OpenRouter.
-4. The response comes back as markdown, gets sanitized, and picks up KaTeX math where needed.
-5. You save it as a note, quiz yourself, turn it into flashcards, or keep discussing it in the chat assistant.
-
-There is no application backend. The only outbound network call you make is to `https://openrouter.ai`.
-
----
-
-## Tech stack
-
-All third-party libraries are vendored locally under `vendor/`, so there are no CDN dependencies at runtime.
-
-| Library | Purpose |
-| --- | --- |
-| [pdf.js](https://mozilla.github.io/pdf.js/) | PDF text extraction and rendering |
-| [marked](https://github.com/markedjs/marked) | Markdown to HTML |
-| [KaTeX](https://katex.org/) | Math rendering |
-| [DOMPurify](https://github.com/cure53/DOMPurify) | HTML sanitization of all AI/external output |
-
-The landing page and the application are both single static pages (`index.html` and `app.html`) with no build step and no framework. The landing page loads no third-party JavaScript at all — every effect on it is hand-written, transform/opacity-only and gated behind `prefers-reduced-motion` and an automatic low-end-device "lite" mode.
-
----
-
-## Run it locally
-
-You don't have to. **Just use the live version:** [https://quantivelle.github.io/Kyro-Workspace/](https://quantivelle.github.io/Kyro-Workspace/)
-
-If you'd rather run it yourself, there's no build step. Open `index.html` (landing page) or `app.html` (the tool) in a modern browser, or serve the folder:
+Requires a modern browser with JavaScript enabled and Python 3, or any static HTTP server.
 
 ```bash
-# Python
-python -m http.server 8080
-
-# Node
-npx serve .
+git clone https://github.com/Quantivelle/Kyro-Workspace.git
+cd Kyro-Workspace
+python3 -m http.server 8080
 ```
 
-Then visit `http://localhost:8080`.
+Open **http://localhost:8080/**. A local HTTP server is recommended for PDF worker and font loading. AI features still need an internet connection and an OpenRouter API key.
 
-> Opening via `file://` works for basic use, but a local HTTP server is recommended so the PDF worker and fonts load correctly.
+## Project map
 
----
-
-## Project structure
-
-```
-.
-├── index.html              # SEO landing page (single file: markup + CSS + JS)
-├── app.html                # Main application (single-file app)
-├── privacy.html            # Privacy policy
-├── trademarks.html         # Trademark guidelines
-├── license.html            # Apache 2.0 license (rendered)
-├── legal.css               # Styles for the legal pages
-├── LICENSE                 # Apache License 2.0
-├── README.md               # This file
-├── llms.txt                # Machine-readable project summary
-├── robots.txt              # Crawler rules
-├── sitemap.xml             # XML sitemap for search engines
-├── .nojekyll               # Disable Jekyll on GitHub Pages
-├── Branding/
-│   ├── LOGO.png                    # Full logo (social / OG image)
-│   ├── Logo horizontal.png         # Horizontal logo (original)
-│   ├── Logo horizontal curved.png  # Horizontal logo used in this README (curved edges + vignette)
-│   ├── logo-mark.png               # App mark (UI + splash)
-│   ├── favicon.png                 # Browser tab icon
-│   └── fonts/                      # Self-hosted webfonts
-└── vendor/                 # Third-party libraries (vendored, offline-friendly)
-    ├── pdf.min.js          # pdf.js core
-    ├── pdf.worker.min.js   # pdf.js worker
-    ├── cmaps/              # pdf.js character maps
-    ├── standard_fonts/     # pdf.js standard fonts
-    ├── marked.min.js       # Markdown renderer
-    ├── katex.min.js        # KaTeX math
-    ├── katex.min.css
-    ├── katex-fonts/        # KaTeX fonts
-    ├── auto-render.min.js  # KaTeX auto-render helper
-    └── dompurify.min.js    # HTML sanitizer
+```text
+index.html       Landing page
+app.html         Browser application
+privacy.html     Privacy policy
+license.html     License information
+trademarks.html  Trademark guidelines
+legal.css        Shared legal-page styles
+Branding/        Logo assets and self-hosted fonts
+vendor/          Vendored third-party libraries and resources
+tests/           Node.js regression and page checks
 ```
 
----
+The app uses [pdf.js](https://mozilla.github.io/pdf.js/), [Marked](https://github.com/markedjs/marked), [KaTeX](https://katex.org/) and [DOMPurify](https://github.com/cure53/DOMPurify). Libraries and fonts are served from the repository rather than a runtime CDN; see [vendor credits](vendor/CREDITS.md) for third-party details.
 
-## Security
+## Development checks
 
-You should know that the app treats PDF text and AI output as untrusted input — because it does.
+With Node.js installed, run:
 
-- All AI-generated and PDF-derived HTML is sanitized with DOMPurify before it ever reaches your page.
-- A strict Content-Security-Policy restricts scripts, frames, objects, and network calls to the minimum required.
-- External links use `rel="noopener noreferrer"`.
-- Your OpenRouter API key is stored only in your browser's `localStorage` and is never sent to any server other than OpenRouter itself.
+```bash
+node --test tests/*.cjs
+```
 
----
+These checks cover important regression cases and page structure; they do not replace browser, accessibility or live OpenRouter testing. For indexing, submit the [sitemap](https://quantivelle.github.io/Kyro-Workspace/sitemap.xml) through your search-engine webmaster tools. A project-site `robots.txt` is not the origin-root robots file; root configuration requires control of the GitHub Pages user site or a custom domain.
 
-## Privacy
+## License & trademarks
 
-- You get no analytics, no cookies, and no tracking.
-- Your API keys and notes stay in your browser only.
-- You can read the full policy in [privacy.html](./privacy.html).
-
----
-
-## Browser support
-
-You'll need a modern browser with JavaScript enabled. Tested targets are current and recent versions of Chrome, Edge, Firefox, and Safari.
-
----
-
-## License
-
-You're free to use the code under the [Apache License 2.0](./LICENSE).
-
----
-
-## Trademark
-
-**Quantivelle™**, **Kyro-Workspace I™** and the Quantivelle logo are trademarks of Quantivelle. The open-source license covers the code only; use of the brand assets requires permission. See [trademarks.html](./trademarks.html).
-
-## Search indexing
-
-The sitemap lists the canonical public pages at `https://quantivelle.github.io/Kyro-Workspace/sitemap.xml`. Submit that URL in search-engine webmaster tools after verifying the site. A project-site `robots.txt` is served under `/Kyro-Workspace/`, whereas crawlers look for robots rules at the origin root (`/robots.txt`); configuring that root file requires control of the GitHub Pages user site or a custom domain. Indexing and ranking are not guaranteed.
-
-Run the local regression and page checks with `node --test tests/*.cjs`.
+The project code is available under the [Apache License 2.0](LICENSE); third-party components retain their own licenses. **Quantivelle**, **Kyro-Workspace** and the Quantivelle logo are trademarks of Quantivelle and are not granted by the code license. See the [trademark guidelines](trademarks.html).
