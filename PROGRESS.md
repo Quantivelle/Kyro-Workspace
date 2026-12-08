@@ -207,6 +207,26 @@ The next phase is complete when:
 
 ## 7. Change log
 
+### 2026-12-08 continued — Floating activity card replaces the status pill
+
+Reported symptom: the generation status panel looked outdated and useless.
+
+**What it was:** a `bottom:4rem; right:1.25rem` pill that appended a row per step and nothing else — no progress, no elapsed time, no way to shrink it, `pointer-events:none` so it could not be interacted with at all, and a step label set in 0.7rem grey with a barely-visible ring icon. It also had a latent lifecycle bug: `showStatusPanel()` called `hideStatusPanel()` first, whose 300 ms removal timeout looked up the shared `statusPanel` variable — so a panel shown right after one was hidden deleted *itself* 300 ms later.
+
+**What it is now** (`app.html`, one CSS block + three functions):
+
+- **Placement and shape.** Bottom-left on desktop (`left:1.25rem; bottom:1.25rem`), a 344 px card with a 16 px radius, a layered two-stop shadow, and `contain:layout paint`. On ≤720 px it becomes a bottom sheet spanning the viewport; toasts move to the top edge while it is up (`body.sp-open .tw`) so the two never collide.
+- **Header.** Rounded gradient orb with a brand spark, a caret-driven spinning ring (`@keyframes spin`, the existing one), a bold title, and a live sub-line that names the step actually running. Right side: percentage in tabular figures and a chevron.
+- **Real progress.** A 3 px track filled by `transform: scaleX()` (never `width`), driven by completed steps. The divider is held one ahead while work is in flight, so the bar cannot read 100% before the job ends; on finish it snaps to 100% and turns green.
+- **Timeline.** Steps render as rows on a 1.5 px rail that fills green behind completed work; states are idle (hollow), pending (faded), active (spinning arc + pulsing halo), done (solid green check). The list scrolls after `min(44vh, 288px)` and follows the newest step — the Study Pack path emits up to 23 rows, which previously grew the pill off-screen.
+- **Footer.** `n / m steps` plus an elapsed clock on a 500 ms interval that is cleared on every teardown path.
+- **Interaction.** The header is a `role="button"` with `aria-expanded`; click, Enter/Space, or Escape collapses the card to a ~50 px pill (header + bar) and the choice is remembered for the session. Focus ring is inset so it cannot clip.
+- **Completion hold.** Instead of vanishing on the last step, the card turns green, shows a check, prints `Complete`, and leaves after 900 ms. The removal timeout now captures its own node, so it can never delete a newer card.
+- **Accessibility.** `role="group"` with an accessible name; the step line is the only `aria-live="polite"` region (the ticking clock is `aria-hidden`), so screen readers hear each step change once instead of once per half second.
+- **Performance.** Only `transform`/`opacity` transition. Every loop — orb ring, per-row spinner, halo pulse — is killed by `html.lite` and by `prefers-reduced-motion`. No `backdrop-filter`, no layout-property transition.
+
+**Verification:** `node --test tests/*.cjs` → 23 passed, 0 failed. The new functions were additionally executed against a hand-written DOM stub: 28 assertions covering mount, skeleton order, percent/divider arithmetic, idempotent `done`, completion hold and removal, collapse/re-expand/remembered state, teardown on an incomplete run, leaked-timer detection, and no-op hide. Style blocks balanced (39/39, 1085/1085, 48/48); `git diff --check` clean. Still no browser in this environment, so the visual result is reviewed by inspection rather than on screen.
+
 ### 2026-12-08 continued — Smoothness pass (`app.html`)
 
 Reported symptom: the app felt laggy and some controls did not respond or show reliably.

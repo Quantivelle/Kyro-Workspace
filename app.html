@@ -565,7 +565,9 @@
            them running. */
         html.lite .badge,
         html.lite #toggleBtn.show-mode,
-        html.lite .sp-step.active,
+        html.lite .sp-step.active .sp-dot::after,
+        html.lite .sp-orb::after,
+        html.lite .asp,
         html.lite .btn.gen-active::after,
         html.lite .drop-overlay-icon,
         html.lite .splash-sheen,
@@ -1297,25 +1299,70 @@
 
         .tw { position:fixed; bottom:1.25rem; right:1.25rem; z-index:9999; display:flex; flex-direction:column; gap:0.35rem; max-width:360px; width:calc(100% - 2.5rem); }
 
-        /* Side Floating Status Panel (Feature 4) */
+        /* ===== Floating Activity Card (generation status) =====
+           One card, one job: show what the app is doing right now and how far along it is.
+           Three states — working, collapsed (slim pill), complete (check + hold). The header
+           is the collapse control, so the card never steals a click it does not need.
+           Only transform/opacity animate, and every loop is killed by the html.lite switch. */
         .status-panel {
-            position:fixed; bottom:4rem; right:1.25rem; z-index:9998;
-            background:var(--bgc); border:1px solid var(--bd); border-radius:var(--rs);
-            padding:0.65rem 0.9rem; min-width:200px; max-width:300px;
-            font-size:0.72rem; line-height:1.6;
-            transform:translateX(120%); opacity:0;
-            transition:transform 0.3s cubic-bezier(0.4,0,0.2,1),opacity 0.3s;
-            box-shadow:var(--shadow-pop);
-            pointer-events:none;
+            position:fixed; left:1.25rem; bottom:1.25rem; z-index:9998;
+            width:344px; max-width:calc(100vw - 2.5rem);
+            background:#fff;
+            border:1px solid rgba(23,30,25,0.12);
+            border-radius:16px;
+            box-shadow:0 1px 2px rgba(23,30,25,0.05), 0 20px 44px -22px rgba(23,30,25,0.5);
+            overflow:hidden; contain:layout paint;
+            transform:translateY(12px) scale(0.98); opacity:0;
+            transform-origin:bottom left;
+            transition:transform 0.34s cubic-bezier(0.2,0.8,0.25,1), opacity 0.24s ease;
+            pointer-events:auto; -webkit-tap-highlight-color:transparent;
         }
-        .status-panel.s { transform:translateX(0); opacity:1; }
-        .status-panel .sp-title { font-weight:700; color:var(--tx1); margin-bottom:0.3rem; font-size:0.78rem; display:flex; align-items:center; gap:0.35rem; }
-        .status-panel .sp-step { display:flex; align-items:center; gap:0.35rem; padding:0.05rem 0; color:var(--tx2); transition:color 0.2s; }
-        .status-panel .sp-step.done { color:var(--ok); }
-        .status-panel .sp-step.done .sp-step-text { text-decoration:none; }
-        .status-panel .sp-step.active { color:var(--tx1); }
-        .status-panel .sp-step .sp-icon { width:14px; height:14px; flex-shrink:0; }
-        .status-panel .sp-step .sp-step-text { font-size:0.7rem; transition:color 0.2s; }
+        .status-panel.s { transform:none; opacity:1; }
+        .sp-hd { display:flex; align-items:center; gap:0.6rem; padding:0.72rem 0.68rem 0.64rem 0.78rem; cursor:pointer; user-select:none; }
+        .sp-hd:focus-visible { outline:2px solid var(--tx1); outline-offset:-2px; border-radius:15px; }
+        .sp-orb { position:relative; width:26px; height:26px; flex:0 0 26px; border-radius:13px; display:grid; place-items:center; background:linear-gradient(145deg,#212c25,#3d4d43); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.16); }
+        .sp-orb::after { content:''; position:absolute; inset:-3px; border-radius:50%; border:1.5px solid rgba(23,30,25,0.12); border-top-color:#171e19; animation:spin 0.95s linear infinite; }
+        .sp-orb svg { width:13px; height:13px; }
+        .sp-orb .sp-check { display:none; }
+        .sp-htxt { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 auto; }
+        .sp-title { font-size:0.78rem; font-weight:700; color:var(--tx1); letter-spacing:-0.01em; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .sp-sub { font-size:0.68rem; color:var(--tx2); line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .sp-meta { display:flex; align-items:center; gap:0.4rem; flex:0 0 auto; }
+        .sp-pct { font-size:0.7rem; font-weight:700; color:var(--tx1); font-variant-numeric:tabular-nums; min-width:2.5em; text-align:right; }
+        .sp-chev { width:14px; height:14px; flex:0 0 14px; color:var(--tx2); transition:transform 0.3s cubic-bezier(0.2,0.8,0.25,1); }
+        .sp-chev svg { width:14px; height:14px; display:block; }
+        .status-panel.min .sp-chev { transform:rotate(180deg); }
+        .sp-bar { height:3px; background:rgba(23,30,25,0.07); overflow:hidden; }
+        .sp-fill { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--ac1),#34d399); transform:scaleX(0); transform-origin:left center; transition:transform 0.55s cubic-bezier(0.2,0.8,0.25,1); }
+        .sp-list { position:relative; max-height:min(44vh,288px); overflow-y:auto; overscroll-behavior:contain; padding:0.5rem 0.85rem 0.34rem; }
+        .sp-step { position:relative; display:grid; grid-template-columns:16px 1fr; gap:0.55rem; align-items:start; padding:0.26rem 0; }
+        .sp-step::before { content:''; position:absolute; left:7.25px; top:calc(0.26rem + 17px); bottom:-0.26rem; width:1.5px; border-radius:1px; background:rgba(23,30,25,0.12); }
+        .sp-step:last-child::before { display:none; }
+        .sp-step.done::before { background:rgba(4,120,87,0.38); }
+        .sp-dot { position:relative; width:16px; height:16px; display:grid; place-items:center; border-radius:50%; background:#fff; color:var(--tx2); }
+        .sp-dot svg { width:16px; height:16px; }
+        .sp-step-text { font-size:0.72rem; line-height:17px; color:var(--tx2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .sp-step.done .sp-step-text { color:#3f4a44; }
+        .sp-step.active .sp-step-text { color:var(--tx1); font-weight:600; }
+        .sp-step.active .sp-dot::after { content:''; position:absolute; inset:-4px; border-radius:50%; border:1.5px solid rgba(23,30,25,0.26); animation:spPulse 1.9s ease-out infinite; }
+        .sp-ft { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.4rem 0.85rem 0.5rem; border-top:1px solid rgba(23,30,25,0.08); font-size:0.64rem; color:var(--tx2); font-variant-numeric:tabular-nums; letter-spacing:0.01em; }
+        .status-panel.min .sp-list, .status-panel.min .sp-ft { display:none; }
+        .status-panel.done .sp-orb { background:linear-gradient(145deg,#059669,#047857); }
+        .status-panel.done .sp-orb::after { animation:none; border-color:rgba(4,120,87,0.4); }
+        .status-panel.done .sp-spark { display:none; }
+        .status-panel.done .sp-check { display:block; }
+        .status-panel.done .sp-fill { background:linear-gradient(90deg,#34d399,var(--ok)); }
+        @keyframes spPulse { 0% { transform:scale(0.72); opacity:0.55; } 70% { transform:scale(1.45); opacity:0; } 100% { opacity:0; } }
+        @media (max-width:720px) {
+            .status-panel { left:0.6rem; right:0.6rem; bottom:0.6rem; width:auto; max-width:none; transform-origin:bottom center; }
+            .sp-list { max-height:min(38vh,232px); }
+            /* The card owns the bottom strip on phones, so toasts move to the top while it is up. */
+            body.sp-open .tw { top:0.6rem; bottom:auto; left:0.6rem; right:0.6rem; width:auto; max-width:none; }
+        }
+        @media (prefers-reduced-motion:reduce) {
+            .status-panel { transition-duration:0.01s; }
+            .sp-orb::after, .sp-step.active .sp-dot::after, .asp { animation:none !important; }
+        }
         /* Streaming cursor animation improvements */
         .stream-cursor::after { content:'|'; color:var(--tx1); animation:blink 0.8s step-end infinite; margin-left:2px; font-weight:700; }
         .stream-cursor { border-right: 1px solid rgba(23,30,25,0.3); }
@@ -6396,7 +6443,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         var so=$('so'),qo=$('qo'),no=$('no'),sio=$('sio'),zo=$('zo');
         var ss=$('ss'),nt=$('nt'),qi=$('qi');
         var globalAdvToggle=$('globalAdvToggle'),globalAdvContent=$('globalAdvContent'),quizAdvToggle=$('quizAdvToggle'),quizAdvContent=$('quizAdvContent');
-        var statusPanel=null;
+        var statusPanel=null, spTimer=null, spCollapsed=false;
         var allBtn=[sumB,askB,noB,simB,qzB,spBtn].filter(Boolean);
         var allOut=[so,qo,no,sio,zo].filter(Boolean);
         var allAdvBtn=[];
@@ -6423,42 +6470,195 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 if (isGenEmptyText(el.textContent)) { try { el.innerHTML = genEmptyHTML(el.id); } catch(e) {} }
             });
         }
-        function showStatusPanel(title) {
-            hideStatusPanel();
-            if (!statusPanel) {
-                statusPanel = document.createElement('div');
-                statusPanel.className = 'status-panel';
-                document.body.appendChild(statusPanel);
+        /* ===== Floating activity card =====
+           The old panel only ever appended rows — no progress, no way to shrink it, and
+           show-after-hide in the same tick deleted the card it had just created, because the
+           removal timeout looked up the shared variable instead of its own node. This version
+           owns its node, paints a bar from completed steps, follows the live step, collapses
+           from the header, and holds a "Complete" state before it leaves. */
+        var SP_ICON = {
+            idle: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>',
+            pending: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.42" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>',
+            active: '<svg viewBox="0 0 16 16" class="asp" aria-hidden="true"><circle cx="8" cy="8" r="5.2" fill="none" stroke="var(--tx1)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="9 32.7"/></svg>',
+            done: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#047857"/><path d="M4.7 8.3l2.2 2.2 4.4-4.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        };
+        function spEl(tag, cls, text) {
+            var e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text != null) e.textContent = text;
+            return e;
+        }
+        function spClock(ms) {
+            var s = Math.max(0, Math.round(ms / 1000));
+            return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+        }
+        // Progress is derived from finished steps only. While work is still running the
+        // divider stays one ahead, so the bar never reads 100% before the job is actually done.
+        function spPaint(node) {
+            var st = node && node._sp;
+            if (!st) return;
+            var total = st.total, done = st.done;
+            var denom = st.finished ? Math.max(total, 1) : Math.max(total, done + 1);
+            var p = st.finished ? 1 : (total ? Math.min(1, done / denom) : 0);
+            if (st.finished) {
+                st.count.textContent = total + ' / ' + total + (total === 1 ? ' step' : ' steps');
+            } else {
+                st.count.textContent = total
+                    ? done + ' / ' + denom + (denom === 1 ? ' step' : ' steps')
+                    : 'Starting';
             }
-            statusPanel.innerHTML = '<div class="sp-title"><svg width="16" height="16" viewBox="0 0 16 16" class="asp"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--tx1)" stroke-width="2"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--bg3)" stroke-width="2" stroke-dasharray="25" stroke-dashoffset="15"/></svg> ' + esc(title) + '</div>';
-            requestAnimationFrame(function() { if (statusPanel) statusPanel.classList.add('s'); });
+            st.pct.textContent = Math.round(p * 100) + '%';
+            st.fill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+        }
+        function spTeardown() {
+            if (spTimer) { clearInterval(spTimer); spTimer = null; }
+            var old = statusPanel;
+            statusPanel = null;
+            if (old && old.parentNode) old.parentNode.removeChild(old);
+            document.body.classList.remove('sp-open');
+        }
+        function showStatusPanel(title) {
+            spTeardown();
+            var node = spEl('div', 'status-panel');
+            node.setAttribute('role', 'group');
+            node.setAttribute('aria-label', (title || 'Working') + ' progress');
+
+            var hd = spEl('div', 'sp-hd');
+            hd.setAttribute('role', 'button');
+            hd.setAttribute('tabindex', '0');
+            hd.setAttribute('aria-expanded', 'true');
+            hd.setAttribute('aria-label', 'Show or hide progress details');
+
+            var orb = spEl('span', 'sp-orb');
+            orb.innerHTML = '<svg class="sp-spark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4l1.35 4.05 4.05 1.35-4.05 1.35L8 12.2 6.65 8.15 2.6 6.8l4.05-1.35z" fill="#fff" opacity="0.94"/></svg>' +
+                '<svg class="sp-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.4 2.4 5.2-5.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+            var htxt = spEl('span', 'sp-htxt');
+            var ttl = spEl('span', 'sp-title', title || 'Working');
+            var sub = spEl('span', 'sp-sub', 'Starting…');
+            sub.setAttribute('aria-live', 'polite');
+            sub.setAttribute('aria-atomic', 'true');
+            htxt.appendChild(ttl);
+            htxt.appendChild(sub);
+
+            var meta = spEl('span', 'sp-meta');
+            var pct = spEl('span', 'sp-pct', '0%');
+            var chev = spEl('span', 'sp-chev');
+            chev.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 10l4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            meta.appendChild(pct);
+            meta.appendChild(chev);
+
+            hd.appendChild(orb);
+            hd.appendChild(htxt);
+            hd.appendChild(meta);
+
+            var bar = spEl('div', 'sp-bar');
+            var fill = spEl('span', 'sp-fill');
+            bar.appendChild(fill);
+
+            var list = spEl('div', 'sp-list');
+            list.setAttribute('role', 'list');
+
+            var ft = spEl('div', 'sp-ft');
+            var count = spEl('span', 'sp-count', 'Starting');
+            var time = spEl('span', 'sp-time', '0:00');
+            time.setAttribute('aria-hidden', 'true');
+            ft.appendChild(count);
+            ft.appendChild(time);
+
+            node.appendChild(hd);
+            node.appendChild(bar);
+            node.appendChild(list);
+            node.appendChild(ft);
+
+            node._sp = {
+                rows: {}, total: 0, done: 0, start: Date.now(), finished: false,
+                fill: fill, pct: pct, list: list, sub: sub, count: count, time: time
+            };
+            statusPanel = node;
+            document.body.appendChild(node);
+            document.body.classList.add('sp-open');
+            ttl.title = ttl.textContent;
+            if (spCollapsed) { node.classList.add('min'); hd.setAttribute('aria-expanded', 'false'); }
+
+            var toggle = function() {
+                spCollapsed = node.classList.toggle('min');
+                hd.setAttribute('aria-expanded', spCollapsed ? 'false' : 'true');
+            };
+            hd.addEventListener('click', toggle);
+            hd.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); toggle(); }
+                else if (e.key === 'Escape' && !node.classList.contains('min')) { e.preventDefault(); toggle(); }
+            });
+
+            spTimer = setInterval(function() {
+                if (!node.isConnected) { spTeardown(); return; }
+                time.textContent = spClock(Date.now() - node._sp.start);
+            }, 500);
+
+            // Commit the pre-entrance state before revealing, so the slide-in actually plays.
+            // A layout read is cheaper here than a double-rAF that a background tab may never run,
+            // which would leave the card at opacity:0.
+            void node.offsetHeight;
+            node.classList.add('s');
         }
         function updateStatusStep(label, state) {
-            if (!statusPanel) return;
-            var existing = statusPanel.querySelector('.sp-step[data-label="' + escAttr(label) + '"]');
-            var iconHtml = state==='done'
-                ? '<svg viewBox="0 0 14 14" fill="none" stroke="#047857" stroke-width="2"><circle cx="7" cy="7" r="5"/><path d="M4 7l2 2 3-3"/></svg>'
-                : state==='active'
-                ? '<svg viewBox="0 0 14 14" class="asp"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--tx1)" stroke-width="1.5"/><circle cx="7" cy="7" r="5" fill="none" stroke="var(--bg3)" stroke-width="1.5" stroke-dasharray="20" stroke-dashoffset="10"/></svg>'
-                : state==='pending'
-                ? '<svg viewBox="0 0 14 14" fill="none" stroke="var(--tx2)" stroke-width="1.5" opacity="0.5"><circle cx="7" cy="7" r="5"/></svg>'
-                : '<svg viewBox="0 0 14 14" fill="none" stroke="var(--tx2)" stroke-width="1.5"><circle cx="7" cy="7" r="5"/></svg>';
-            if (!existing) {
-                var el = document.createElement('div');
-                el.className = 'sp-step ' + state;
-                el.setAttribute('data-label', label);
-                el.innerHTML = '<span class="sp-icon">' + iconHtml + '</span> ' + esc(label);
-                statusPanel.appendChild(el);
-            } else {
-                existing.className = 'sp-step ' + state;
-                existing.innerHTML = '<span class="sp-icon">' + iconHtml + '</span> ' + esc(label);
+            var node = statusPanel;
+            if (!node || !node._sp) return;
+            var st = node._sp;
+            label = label == null ? '' : String(label);
+            state = (state === 'done' || state === 'active' || state === 'pending') ? state : 'idle';
+            var row = st.rows[label];
+            if (!row) {
+                row = spEl('div', 'sp-step');
+                row.setAttribute('role', 'listitem');
+                var dot = spEl('span', 'sp-dot');
+                dot.innerHTML = SP_ICON.idle;
+                row.appendChild(dot);
+                row.appendChild(spEl('span', 'sp-step-text', label));
+                row._spDot = dot;
+                row._spIcon = SP_ICON.idle;
+                row._spState = 'idle';
+                st.rows[label] = row;
+                st.list.appendChild(row);
+                st.total++;
             }
+            if (row._spState !== state) {
+                var icon = SP_ICON[state] || SP_ICON.idle;
+                row.className = 'sp-step ' + state;
+                if (row._spIcon !== icon) { row._spDot.innerHTML = icon; row._spIcon = icon; }
+                if (state === 'done') st.done++;
+                row._spState = state;
+            }
+            if (state === 'active') {
+                st.sub.textContent = label;
+                // Keep the newest step visible without scrolling the page behind the card.
+                var lh = st.list.clientHeight;
+                if (row.offsetTop + row.offsetHeight > st.list.scrollTop + lh) {
+                    st.list.scrollTop = row.offsetTop + row.offsetHeight - lh;
+                }
+            }
+            spPaint(node);
         }
-        function hideStatusPanel() {
-            if (statusPanel) {
-                statusPanel.classList.remove('s');
-                setTimeout(function() { if (statusPanel) { statusPanel.remove(); statusPanel = null; } }, 300);
+        function hideStatusPanel(immediate) {
+            var node = statusPanel;
+            if (!node || !node._sp) { spTeardown(); return; }
+            var st = node._sp;
+            var complete = st.total > 0 && st.done >= st.total;
+            if (!immediate && complete && !st.finished) {
+                st.finished = true;
+                st.sub.textContent = 'Complete';
+                node.classList.add('done');
+                spPaint(node);
+                statusPanel = null;
+                if (spTimer) { clearInterval(spTimer); spTimer = null; }
+                document.body.classList.remove('sp-open');
+                setTimeout(function() {
+                    if (node.parentNode) node.parentNode.removeChild(node);
+                }, 900);
+                return;
             }
+            spTeardown();
         }
         function toast(msg, type, dur) {
             try {
