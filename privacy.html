@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Privacy Policy — Kyro-Workspace I</title>
-    <meta name="description" content="Kyro-Workspace I privacy policy. Local-first architecture, zero server storage, no tracking, no analytics. Your notes, settings and API key stay on your device.">
+    <meta name="description" content="Kyro-Workspace I privacy policy. Local-first architecture, zero server storage, no tracking, no analytics. Notes and settings are stored locally; AI requests go directly to OpenRouter.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://quantivelle.github.io/Kyro-Workspace/privacy.html">
     <meta property="og:type" content="article">
@@ -12,7 +12,7 @@
     <meta property="og:locale" content="en_US">
     <meta property="og:url" content="https://quantivelle.github.io/Kyro-Workspace/privacy.html">
     <meta property="og:title" content="Privacy Policy — Kyro-Workspace I">
-    <meta property="og:description" content="Local-first architecture, zero server storage, no tracking, no analytics. Your notes, settings and API key stay on your device.">
+    <meta property="og:description" content="Local-first architecture, zero server storage, no tracking, no analytics. Notes and settings are stored locally; AI requests go directly to OpenRouter.">
     <meta property="og:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Privacy Policy — Kyro-Workspace I">
@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="legal.css">
 </head>
 <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
     <header class="site-head">
         <a class="brand" href="index.html">
             <img src="Branding/logo-mark.png" alt="" draggable="false" oncontextmenu="return false;">
@@ -36,11 +37,11 @@
         </nav>
     </header>
 
-    <main>
+    <main id="main" tabindex="-1">
         <section class="hero">
             <span class="eyebrow">Legal &middot; Privacy</span>
             <h1>Privacy Policy</h1>
-            <p class="lede"><strong>Kyro-Workspace I is local-first. Your data stays on your device.</strong> There are no Kyro-Workspace I servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
+            <p class="lede"><strong>Kyro-Workspace I is local-first.</strong> PDF files and saved notes stay in your browser; AI requests send content to OpenRouter. There are no Kyro-Workspace I servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
             <div class="meta-row">
                 <span class="hot">Policy v2 &middot; mandatory in-app consent</span>
                 <span>Effective 12 October 2026</span>
@@ -71,19 +72,19 @@
                 <h2 id="summary">The short version</h2>
                 <div class="callout">
                     <p><span class="co-title">What we collect: nothing.</span>Kyro-Workspace I has no backend that stores your documents, notes or personal data. Everything that can be processed on your device is processed on your device.</p>
-                    <p>The only data that ever leaves your device is the text extracted from your PDFs, sent <strong>directly from your browser to OpenRouter</strong> for AI processing. Kyro-Workspace I itself never receives, stores or logs it.</p>
+                    <p>For AI features, extracted text, prompts and relevant chat context are sent <strong>directly from your browser to OpenRouter</strong>. Kyro-Workspace I itself never receives, stores or logs it.</p>
                 </div>
                 <div class="grid2">
                     <div class="mini">
-                        <h4>Stored on your device</h4>
+                        <h3>Stored on your device</h3>
                         <p>API key &rarr; <code>localStorage</code><br>Notes &amp; saved output &rarr; IndexedDB<br>Consent record &rarr; <code>localStorage</code></p>
                     </div>
                     <div class="mini">
-                        <h4>Sent from your device</h4>
-                        <p>Extracted PDF text &rarr; OpenRouter, only when you run an AI action, only with your own key.</p>
+                        <h3>Sent from your device</h3>
+                        <p>Extracted text, prompts and relevant chat context &rarr; OpenRouter for AI actions, using your key.</p>
                     </div>
                     <div class="mini">
-                        <h4>Never collected</h4>
+                        <h3>Never collected</h3>
                         <p>No accounts, no emails, no cookies, no tracking, no analytics, no telemetry, no crash reports.</p>
                     </div>
                 </div>
@@ -94,10 +95,10 @@
                 <p>Because there is no Kyro-Workspace I server in the middle, there is no Kyro-Workspace I database that could be breached, sold or synced. Your study material simply is not ours to hold.</p>
 
                 <h2 id="leaves">What leaves your device</h2>
-                <p>The only data that ever leaves your device is the text extracted from your PDFs, which is sent directly from your browser to <strong>OpenRouter</strong> for AI processing. Kyro-Workspace I itself does not receive, store or log this content.</p>
+                <p>When you use an AI feature, extracted PDF text, your prompts and relevant chat context are sent directly from your browser to <strong>OpenRouter</strong> for processing, along with your API key for authentication. The app also requests model information from OpenRouter; network requests reveal normal connection information such as your IP address to the services you contact. Kyro-Workspace I itself does not receive, store or log this content.</p>
                 <ul>
-                    <li>The request goes <strong>browser &rarr; OpenRouter</strong>. It is authenticated with <strong>your own API key</strong>, which you supply and which stays in your browser.</li>
-                    <li>Nothing is sent while you are only reading, organizing or re-reading content you already generated.</li>
+                    <li>The request goes <strong>browser &rarr; OpenRouter</strong>. It is authenticated with <strong>your own API key</strong>, which you supply and which is stored in your browser and sent to OpenRouter to authenticate requests.</li>
+                    <li>Reading and reviewing saved content does not itself send that content for AI processing. The app may request OpenRouter model information independently.</li>
                     <li>OpenRouter processes the request to generate your summary, notes, quiz, flashcards or explanation, in line with <em>their</em> policies.</li>
                 </ul>
 

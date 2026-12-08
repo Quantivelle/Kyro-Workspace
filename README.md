@@ -207,3 +207,9 @@ You're free to use the code under the [Apache License 2.0](./LICENSE).
 ## Trademark
 
 **Quantivelle™**, **Kyro-Workspace I™** and the Quantivelle logo are trademarks of Quantivelle. The open-source license covers the code only; use of the brand assets requires permission. See [trademarks.html](./trademarks.html).
+
+## Search indexing
+
+The sitemap lists the canonical public pages at `https://quantivelle.github.io/Kyro-Workspace/sitemap.xml`. Submit that URL in search-engine webmaster tools after verifying the site. A project-site `robots.txt` is served under `/Kyro-Workspace/`, whereas crawlers look for robots rules at the origin root (`/robots.txt`); configuring that root file requires control of the GitHub Pages user site or a custom domain. Indexing and ranking are not guaranteed.
+
+Run the local regression and page checks with `node --test tests/*.cjs`.

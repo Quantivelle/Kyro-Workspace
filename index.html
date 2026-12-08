@@ -7,7 +7,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="x-content-type-options" content="nosniff">
 <title>Kyro-Workspace I — Free AI PDF to Notes, Quiz &amp; Flashcard Generator</title>
-<meta name="description" content="Free, local-first AI study tool: turn any PDF into study notes, summaries, quizzes and flashcards in your browser. No signup, no uploads, no tracking.">
+<meta name="description" content="Free, local-first AI study tool: turn PDF documents into study notes, summaries, quizzes and flashcards in your browser. Local PDF parsing; AI generation uses your OpenRouter API key.">
 <meta name="author" content="Quantivelle">
 <meta name="application-name" content="Kyro-Workspace I">
 <meta name="apple-mobile-web-app-title" content="Kyro-Workspace I">
@@ -30,8 +30,8 @@
 <meta property="og:site_name" content="Kyro-Workspace I">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://quantivelle.github.io/Kyro-Workspace/">
-<meta property="og:title" content="Kyro-Workspace I — Turn Any PDF into Notes, Quizzes &amp; Flashcards">
-<meta property="og:description" content="A free, local-first AI study platform. Drop in a PDF, get summaries, notes, quizzes, flashcards and explanations. No signup, no uploads, no tracking.">
+<meta property="og:title" content="Kyro-Workspace I — Turn PDFs into Notes, Quizzes &amp; Flashcards">
+<meta property="og:description" content="A free, local-first AI study platform. Drop in a PDF, get summaries, notes, quizzes, flashcards and explanations. Local PDF parsing; AI generation uses your OpenRouter API key.">
 <meta property="og:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="723">
@@ -39,7 +39,7 @@
 <meta property="og:image:alt" content="Kyro-Workspace I — intelligent document learning platform">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Kyro-Workspace I — Free AI PDF to Notes, Quiz &amp; Flashcard Generator">
-<meta name="twitter:description" content="Turn any PDF into summaries, study notes, quizzes, flashcards and clear explanations. Local-first, free, no signup.">
+<meta name="twitter:description" content="Turn PDF documents into summaries, study notes, quizzes, flashcards and clear explanations. Local-first, free, no signup.">
 <meta name="twitter:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
 <meta name="twitter:image:alt" content="Kyro-Workspace I — intelligent document learning platform">
 <script type="application/ld+json">
@@ -49,8 +49,7 @@
     {
       "@type": "Organization",
       "@id": "https://quantivelle.github.io/Kyro-Workspace/#organization",
-      "name": "Kyro-Workspace I",
-      "alternateName": "Quantivelle",
+      "name": "Quantivelle",
       "url": "https://quantivelle.github.io/Kyro-Workspace/",
       "logo": {
         "@type": "ImageObject",
@@ -60,7 +59,9 @@
       },
       "image": "https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png",
       "description": "Quantivelle is the team behind Kyro-Workspace I, a local-first intelligent document learning platform.",
-      "sameAs": ["https://github.com/Quantivelle/Kyro-Workspace"]
+      "sameAs": [
+        "https://github.com/Quantivelle/Kyro-Workspace"
+      ]
     },
     {
       "@type": "WebSite",
@@ -69,8 +70,9 @@
       "name": "Kyro-Workspace I",
       "description": "Free, local-first AI platform that turns PDF documents into summaries, study notes, quizzes, flashcards and plain-English explanations.",
       "inLanguage": "en",
-      "publisher": { "@id": "https://quantivelle.github.io/Kyro-Workspace/#organization" },
-      "isPartOf": { "@id": "https://quantivelle.github.io/Kyro-Workspace/#website" }
+      "publisher": {
+        "@id": "https://quantivelle.github.io/Kyro-Workspace/#organization"
+      }
     },
     {
       "@type": "WebPage",
@@ -79,8 +81,12 @@
       "name": "Kyro-Workspace I — Free AI PDF to Notes, Quiz & Flashcard Generator",
       "description": "Kyro-Workspace I is a free, local-first AI study tool that turns any PDF into summaries, study notes, quizzes, flashcards and plain-English explanations.",
       "inLanguage": "en",
-      "isPartOf": { "@id": "https://quantivelle.github.io/Kyro-Workspace/#website" },
-      "about": { "@id": "https://quantivelle.github.io/Kyro-Workspace/#app" },
+      "isPartOf": {
+        "@id": "https://quantivelle.github.io/Kyro-Workspace/#website"
+      },
+      "about": {
+        "@id": "https://quantivelle.github.io/Kyro-Workspace/#app"
+      },
       "primaryImageOfPage": {
         "@type": "ImageObject",
         "url": "https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png",
@@ -101,7 +107,6 @@
       "inLanguage": "en",
       "description": "A local-first intelligent document learning platform that turns PDF documents into summaries, study notes, quizzes, flashcards and simple explanations using AI. Text extraction and note storage happen in the browser; only extracted text is sent to the AI provider with the user's own API key.",
       "image": "https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png",
-      "screenshot": "https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png",
       "featureList": [
         "Multi-file PDF upload with drag and drop",
         "Local PDF text extraction with pdf.js",
@@ -117,9 +122,15 @@
         "Floating AI chat assistant with selection actions",
         "Offline notes storage in IndexedDB"
       ],
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
       "isAccessibleForFree": true,
-      "publisher": { "@id": "https://quantivelle.github.io/Kyro-Workspace/#organization" },
+      "publisher": {
+        "@id": "https://quantivelle.github.io/Kyro-Workspace/#organization"
+      },
       "license": "https://quantivelle.github.io/Kyro-Workspace/license.html"
     },
     {
@@ -129,51 +140,75 @@
         {
           "@type": "Question",
           "name": "Is Kyro-Workspace I really free?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The application is free, with no ads, no subscriptions and no paywalls. The only optional cost is the AI provider usage you pay for directly with your own OpenRouter API key — and many free OpenRouter models are available if you would rather pay nothing." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The application is free, with no ads, no subscriptions and no paywalls. The only optional cost is the AI provider usage you pay for directly with your own OpenRouter API key — and many free OpenRouter models are available if you would rather pay nothing."
+          }
         },
         {
           "@type": "Question",
           "name": "Do you upload my PDF or store my documents?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. PDFs are parsed inside your browser with pdf.js, so your files are never uploaded to a Kyro-Workspace I server — because no such server exists. Your notes live in your browser's IndexedDB and your API key in localStorage." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. PDFs are parsed inside your browser with pdf.js, so your files are never uploaded to a Kyro-Workspace I server — because no such server exists. Your notes live in your browser’s IndexedDB and your API key in localStorage."
+          }
         },
         {
           "@type": "Question",
           "name": "What actually leaves my device?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only the text extracted from your PDF, and only when you trigger an AI action. It is sent directly from your browser to OpenRouter and authenticated with your own API key. Kyro-Workspace I never receives, stores or logs it. The full details are in the privacy policy." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "When you use AI features, extracted document text, your prompts and relevant chat context are sent to OpenRouter with your API key. The app also requests the model catalog. OpenRouter and its providers process requests under their own policies. Read the privacy policy for details."
+          }
         },
         {
           "@type": "Question",
           "name": "Do I need an account or an API key?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No account is ever required. You can read, organize and search documents without a key. To generate AI output, add your own OpenRouter API key — it is saved only in your browser's localStorage and can be deleted at any time." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No Kyro account is required. You can read PDFs and review saved notes without a key. AI generation requires your own OpenRouter API key, which may require an OpenRouter account. The key is stored in your browser and can be deleted in Settings."
+          }
         },
         {
           "@type": "Question",
           "name": "Can I use it on a slow or low-end device?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The app ships a lite mode that switches on automatically on slow connections, low-memory devices and low-core phones, trimming shadows, blur and animation work. The tool is a single static page with no build step and no CDN dependency, so it also loads quickly on a weak connection." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The app ships a lite mode that switches on automatically on slow connections, low-memory devices and low-core phones, trimming shadows, blur and animation work. The tool is a single static page with no build step and no CDN dependency, so it also loads quickly on a weak connection."
+          }
         },
         {
           "@type": "Question",
           "name": "Which AI modes are included?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Summary, question & answer, study notes, plain-English simplification, quizzes (MCQ, true/false, fill-in-the-blank, case study and HOTS), flashcards with active recall, revision and exam-brainstorm modes, a one-click study pack, knowledge gap analysis with a learning path, an exam optimizer, comparison tables, an AI chat assistant and optional self-review of the output." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Summary, question & answer, study notes, plain-English simplification, quizzes (MCQ, true/false, fill-in-the-blank, case study and HOTS), flashcards with active recall, revision and exam-brainstorm modes, a one-click study pack, knowledge gap analysis with a learning path, an exam optimizer, comparison tables, an AI chat assistant and optional self-review of the output."
+          }
         },
         {
           "@type": "Question",
           "name": "Is the code open source?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes — the source code is released under the Apache License 2.0, as shown on the license page. The Quantivelle and Kyro-Workspace I names and the Quantivelle logo are trademarks and are not covered by that license; forks must rename the app and remove the branding, as described in the trademark guidelines." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes — the source code is released under the Apache License 2.0, as shown on the license page. The Quantivelle and Kyro-Workspace I names and the Quantivelle logo are trademarks and are not covered by that license; forks must rename the app and remove the branding, as described in the trademark guidelines."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which PDFs work best?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Use English PDFs with selectable text. Image-only scans may not provide usable text because the app does not perform OCR; Hindi documents are not currently supported. Check AI-generated answers against your source."
+          }
         },
         {
           "@type": "Question",
           "name": "Do I need an internet connection to study?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only for AI generation. Reading PDFs, taking notes, searching your library, using flashcards and reviewing saved output all work offline once the page is loaded, because everything is stored locally in your browser." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "An internet connection is required to load the site and use AI features. Once loaded, you can read PDFs and review locally saved notes without an AI connection; offline availability after closing or reloading the page is not guaranteed."
+          }
         }
-      ]
-    },
-    {
-      "@type": "BreadcrumbList",
-      "@id": "https://quantivelle.github.io/Kyro-Workspace/#breadcrumb",
-      "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://quantivelle.github.io/Kyro-Workspace/" },
-        { "@type": "ListItem", "position": 2, "name": "Kyro-Workspace I Tool", "item": "https://quantivelle.github.io/Kyro-Workspace/app.html" }
       ]
     }
   ]
@@ -530,16 +565,16 @@ html.lite .btn .shine{display:none}
         <div class="wrap">
             <div class="hero-grid">
                 <div>
-                    <span class="hero-eyebrow">Free &middot; Local-first &middot; <b>No signup</b></span>
-                    <h1 class="hero-title" id="heroTitle"><span class="w" style="--i:0">Turn</span> <span class="w" style="--i:1">Any</span> <span class="w" style="--i:2">PDF</span> <span class="w" style="--i:3">Into</span> <span class="w" style="--i:4">Notes,</span> <span class="w" style="--i:5">Quizzes</span> <span class="w" style="--i:6">&amp;</span> <span class="w" style="--i:7">Flashcards</span></h1>
-                    <p class="hero-lede"><strong>Kyro-Workspace I</strong> is an intelligent document learning platform that runs entirely in your browser. Drop in a PDF and get structured summaries, exam-ready notes, quizzes, flashcards and plain-English explanations in seconds &mdash; with nothing uploaded, nothing tracked and no account required.</p>
+                    <span class="hero-eyebrow">Free app &middot; Local-first &middot; <b>Bring your API key</b></span>
+                    <h1 class="hero-title" id="heroTitle"><span class="w" style="--i:0">Turn</span> <span class="w" style="--i:1">Your</span> <span class="w" style="--i:2">PDF</span> <span class="w" style="--i:3">Into</span> <span class="w" style="--i:4">Notes,</span> <span class="w" style="--i:5">Quizzes</span> <span class="w" style="--i:6">&amp;</span> <span class="w" style="--i:7">Flashcards</span></h1>
+                    <p class="hero-lede"><strong>Kyro-Workspace I</strong> is an intelligent document learning platform that runs entirely in your browser. Drop in a PDF and get structured summaries, exam-ready notes, quizzes, flashcards and plain-English explanations with local PDF parsing. AI generation sends extracted text and your prompts to OpenRouter using your own API key.</p>
                     <div class="hero-cta">
                         <a class="btn btn--lg btn--launch" href="app.html" id="launchBtn">Launch Tool <span class="arw" aria-hidden="true">→</span><span class="shine" aria-hidden="true"></span></a>
                         <a class="btn btn--lg btn--ghost" href="#how">See how it works</a>
                     </div>
                     <div class="hero-note">
                         <span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg> 100% local PDF parsing</span>
-                        <span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg> No account, no email</span>
+                        <span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg> No Kyro account</span>
                         <span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg> Works on low-end devices</span>
                         <span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg> Open source (Apache 2.0)</span>
                     </div>
@@ -657,7 +692,7 @@ html.lite .btn .shine{display:none}
             <div class="sec-head reveal">
                 <span class="eyebrow">How it works</span>
                 <h2>From PDF to revision in <span class="hl">three steps</span></h2>
-                <p>No installation, no account, no server round-trip for your files. The heavy lifting happens on your own machine.</p>
+                <p>No installation or Kyro account is needed. PDF extraction runs locally; AI generation uses OpenRouter and requires your own API key.</p>
             </div>
             <div class="steps">
                 <article class="step reveal" style="--d:0ms">
@@ -746,14 +781,14 @@ html.lite .btn .shine{display:none}
             <div class="split">
                 <div class="reveal">
                     <span class="eyebrow">Privacy &amp; security</span>
-                    <h2 style="font-size:clamp(1.7rem,4.6vw,2.6rem);margin:0.75rem 0 0.6rem">Your documents never <span class="hl">touch a server</span></h2>
+                    <h2 style="font-size:clamp(1.7rem,4.6vw,2.6rem);margin:0.75rem 0 0.6rem">Your PDF stays <span class="hl">on your device</span></h2>
                     <p style="color:var(--tx2)">Kyro-Workspace I has no backend, no database and no user accounts. The app is a set of static files, and everything that can be done on your device is done on your device.</p>
                     <ul class="checks">
                         <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>PDFs are parsed in the browser</b> with pdf.js &mdash; the file itself is never uploaded anywhere.</span></li>
                         <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>Notes live in IndexedDB</b> and your API key in <b>localStorage</b> &mdash; both on your device only.</span></li>
                         <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>No analytics, no cookies, no telemetry</b> and no third-party trackers of any kind.</span></li>
                         <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>All AI output is sanitized</b> with DOMPurify before it is rendered, and a strict Content-Security-Policy is enforced.</span></li>
-                        <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>One-click data wipe</b> in Settings clears your key, notes, chats and consent record instantly.</span></li>
+                        <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>Clear All Data</b> in Settings removes your key, notes, chats and consent record after confirmation.</span></li>
                     </ul>
                     <div class="hero-cta">
                         <a class="btn btn--launch" href="privacy.html">Read the privacy policy <span class="arw" aria-hidden="true">→</span></a>
@@ -849,11 +884,11 @@ html.lite .btn .shine{display:none}
                 </details>
                 <details class="reveal">
                     <summary>What actually leaves my device?</summary>
-                    <div class="faq-body"><p>Only the text extracted from your PDF, and only when you trigger an AI action. It is sent directly from your browser to OpenRouter and authenticated with your own API key. Kyro-Workspace I never receives, stores or logs it. The full details are in the <a href="privacy.html">privacy policy</a>.</p></div>
+                    <div class="faq-body"><p>When you use AI features, extracted document text, your prompts and relevant chat context are sent to OpenRouter with your API key. The app also requests the model catalog. OpenRouter and its providers process requests under their own policies. Read the <a href="privacy.html">privacy policy</a> for details.</p></div>
                 </details>
                 <details class="reveal">
                     <summary>Do I need an account or an API key?</summary>
-                    <div class="faq-body"><p>No account is ever required. You can read, organize and search documents without a key. To generate AI output, add your own OpenRouter API key &mdash; it is saved only in your browser&rsquo;s localStorage and can be deleted at any time.</p></div>
+                    <div class="faq-body"><p>No Kyro account is required. You can read PDFs and review saved notes without a key. AI generation requires your own OpenRouter API key, which may require an OpenRouter account. The key is stored in your browser and can be deleted in Settings.</p></div>
                 </details>
                 <details class="reveal">
                     <summary>Can I use it on a slow or low-end device?</summary>
@@ -868,8 +903,12 @@ html.lite .btn .shine{display:none}
                     <div class="faq-body"><p>Yes &mdash; the source code is released under the Apache License 2.0, as shown on the <a href="license.html">license page</a>. The Quantivelle and Kyro-Workspace I names and the Quantivelle logo are trademarks and are not covered by that license; forks must rename the app and remove the branding, as described in the <a href="trademarks.html">trademark guidelines</a>.</p></div>
                 </details>
                 <details class="reveal">
+                    <summary>Which PDFs work best?</summary>
+                    <div class="faq-body"><p>Use English PDFs with selectable text. Image-only scans may not provide usable text because the app does not perform OCR; Hindi documents are not currently supported. Check AI-generated answers against your source.</p></div>
+                </details>
+                <details class="reveal">
                     <summary>Do I need an internet connection to study?</summary>
-                    <div class="faq-body"><p>Only for AI generation. Reading PDFs, taking notes, searching your library, using flashcards and reviewing saved output all work offline once the page is loaded, because everything is stored locally in your browser.</p></div>
+                    <div class="faq-body"><p>An internet connection is required to load the site and use AI features. Once loaded, you can read PDFs and review locally saved notes without an AI connection; offline availability after closing or reloading the page is not guaranteed.</p></div>
                 </details>
             </div>
         </div>
@@ -884,8 +923,8 @@ html.lite .btn .shine{display:none}
             </div>
             <div class="split">
                 <div class="reveal">
-                    <p style="color:var(--tx2)">Drop a PDF into the <a href="app.html" style="text-decoration:underline;text-decoration-color:var(--ac3);text-underline-offset:2px">free AI PDF study tool</a> and it comes back as a structured summary, exam-ready study notes, a multiple-choice quiz, active-recall flashcards or a plain-English explanation. Nothing is installed and no account is created: open the page, add your document and choose a mode.</p>
-                    <p style="color:var(--tx2);margin-top:0.9rem">Text extraction runs locally with pdf.js, so the PDF file itself is never uploaded. Only the extracted text leaves your device, only when you start an AI action, and it travels straight from your browser to OpenRouter with your own API key. Notes, chats and settings stay in your browser &mdash; which is also why reading, searching and revising keep working offline once the page has loaded.</p>
+                    <p style="color:var(--tx2)">Drop a PDF into the <a href="app.html" style="text-decoration:underline;text-decoration-color:var(--ac3);text-underline-offset:2px">free AI PDF study tool</a> and it comes back as a structured summary, exam-ready study notes, a multiple-choice quiz, active-recall flashcards or a plain-English explanation. No installation or Kyro account is needed. Add your document and use your own OpenRouter API key to generate content.</p>
+                    <p style="color:var(--tx2);margin-top:0.9rem">Text extraction runs locally with pdf.js, so the PDF file itself is never uploaded. When you use AI features, extracted text, prompts and relevant chat context are sent to OpenRouter with your API key. Notes and settings are stored in your browser. An internet connection is needed to load the app and generate AI content.</p>
                 </div>
                 <div class="reveal" style="--d:120ms">
                     <div class="spec">
@@ -908,7 +947,7 @@ html.lite .btn .shine{display:none}
             <div class="cta-band reveal">
                 <span class="eyebrow" style="background:var(--ac1)">Ready when you are</span>
                 <h2>Open the tool and turn your next PDF into a study pack</h2>
-                <p>Free, private, and ready in one click. No install, no signup, no waiting.</p>
+                <p>Free to use, with local PDF parsing. AI generation requires an OpenRouter API key and an internet connection.</p>
                 <div class="hero-cta">
                     <a class="btn btn--lg btn--launch" href="app.html">Launch Tool <span class="arw" aria-hidden="true">→</span><span class="shine" aria-hidden="true"></span></a>
                     <a class="btn btn--lg btn--ghost" href="#features">See all features</a>
@@ -926,7 +965,7 @@ html.lite .btn .shine{display:none}
                     <img src="Branding/logo-mark.png" alt="" width="26" height="26" draggable="false" oncontextmenu="return false;">
                     <span>Kyro-Workspace I</span>
                 </a>
-                <p class="foot-about">A local-first intelligent document learning platform. Turn any PDF into summaries, notes, quizzes, flashcards and clear explanations &mdash; privately, in your browser.</p>
+                <p class="foot-about">A local-first intelligent document learning platform. Turn PDF documents into summaries, notes, quizzes, flashcards and clear explanations &mdash; privately, in your browser.</p>
                 <a class="btn btn--sm btn--launch" href="app.html" style="margin-top:0.8rem">Launch Tool <span class="arw" aria-hidden="true">→</span></a>
             </div>
             <div class="foot-col">
