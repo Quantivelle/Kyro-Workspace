@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://openrouter.ai; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; media-src 'none'; manifest-src 'self'">
+    <script type="module" src="assets/js/legacy-title-bridge.js"></script>
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <meta http-equiv="X-Frame-Options" content="DENY">
@@ -4256,7 +4257,12 @@
                 var text = htmlToText(html) || mdToText(markdown);
                 return text.substring(0, 240);
             }
-            function isBadTitle(t) {
+            function isBadTitle(t, rec) {
+                try {
+                    if (window.KyroTitleGenerator && typeof window.KyroTitleGenerator.isBadTitle === 'function') {
+                        return window.KyroTitleGenerator.isBadTitle(t, rec);
+                    }
+                } catch (e) {}
                 t = String(t || '').trim();
                 if (!t) return true;
                 if (t.length > 80) return true;
@@ -4278,6 +4284,12 @@
             }
             function deriveTitle(rec) {
                 rec = rec || {};
+                try {
+                    if (window.KyroTitleGenerator && typeof window.KyroTitleGenerator.deriveTitle === 'function') {
+                        var bridgedTitle = window.KyroTitleGenerator.deriveTitle(rec);
+                        if (bridgedTitle) return bridgedTitle;
+                    }
+                } catch (e) {}
                 var cands = [], i;
                 try {
                     if (rec.html) {
@@ -4310,6 +4322,16 @@
                 return null;
             }
             function makeTitle(data) {
+                try {
+                    if (window.KyroTitleGenerator && typeof window.KyroTitleGenerator.prepareTitle === 'function') {
+                        var preparedTitle = window.KyroTitleGenerator.prepareTitle({
+                            title: data.title || '',
+                            generated: data.markdown || data.html || '',
+                            source: ''
+                        });
+                        if (preparedTitle) return preparedTitle;
+                    }
+                } catch (e) {}
                 var t = cleanCandidate(String(data.title || '').replace(/[#*`_~]/g, ' '));
                 if (t && !isBadTitle(t)) return t;
                 var fb = deriveTitle({ markdown: data.markdown, html: data.html });
@@ -4420,7 +4442,7 @@
                     var jobs = [], i;
                     for (i = 0; i < list.length; i++) {
                         var rec = list[i];
-                        if (!isBadTitle(rec.title)) continue;
+                        if (!isBadTitle(rec.title, rec)) continue;
                         var nt = deriveTitle(rec);
                         if (!nt || nt === rec.title) continue;
                         jobs.push({ id: rec.id, title: nt });
@@ -5853,7 +5875,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             try {
                 if (typeof generateAiTitlePlain === 'function') {
                     const t = await generateAiTitlePlain(
-                        (generatedContent && generatedContent.markdown) || '',
+                        (generatedContent && generatedContent.html) || (generatedContent && generatedContent.markdown) || '',
                         (source && (source.fullText || source.text)) || '',
                         labelFor(generatedContent && generatedContent.type));
                     if (t && t.length >= 4) return t;
@@ -5863,7 +5885,8 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 if (typeof generateFallbackTitlePlain === 'function') {
                     const t = generateFallbackTitlePlain(
                         (generatedContent && generatedContent.markdown) || '',
-                        (source && (source.fullText || source.text)) || '');
+                        (source && (source.fullText || source.text)) || '',
+                        (generatedContent && generatedContent.html) || '');
                     if (t) return t;
                 }
             } catch(e) {}
@@ -9323,107 +9346,26 @@ Respond in the same language as the user’s query unless asked otherwise.`;
 
         async function generateAiTitlePlain(generated, rawContent, noteType) {
             try {
-                var rawClean = (rawContent||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().replace(/master\s+study\s+notes\s*-*/gi,' ').replace(/\s+/g,' ').trim().slice(0,1200);
-                var genClean = (generated||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().replace(/master\s+study\s+notes\s*-*/gi,' ').replace(/\s+/g,' ').trim().slice(0,400);
-                if (!rawClean || rawClean.length < 10) rawClean = genClean;
-                if (!rawClean || rawClean.length < 10) return null;
-                if (typeof callAPI !== 'function') return null;
-                var perHint = '';
-                if (noteType) {
-                    var k = (noteType.split(',')[0]||'').trim();
-                    perHint = ' For this ' + k + ' option: use only topic keywords, NEVER include option/mode name "' + k + '" or any type words in title. Same style for every option.';
-                }
-                var prompt = 'Task: Extract 2-4 keywords directly from the ORIGINAL DOCUMENT TEXT below to form a plain title. Rules: 2-4 words only, Title Case, plain text (no markdown, no emojis, no quotes, no numbers, no symbols, no punctuation), NEVER use Kyro-Workspace, NEVER use any type/mode words like Summary, Notes, Quiz, Q&A, Simple, Study Pack, Ultra, Short, Revision, Flashcards, Cornell, Mind Map, Flow, Memory, Balanced, Detailed, Flashcards, MCQ, True False etc. - type is already shown separately, use ONLY alphabetic words that appear verbatim in ORIGINAL DOCUMENT TEXT. Ignore Generated Content labels entirely. Same style for every option.' + perHint + '\n\nORIGINAL DOCUMENT TEXT (use ONLY words from here):\n' + rawClean + '\n\nGenerated Content for context - DO NOT copy its labels, only for understanding topic:\n' + genClean.slice(0,300) + '\n\nTitle:';
-                var sys = 'You are a precise title generator. Output ONLY 2-4 plain Title Case alphabetic words that appear verbatim in the ORIGINAL DOCUMENT TEXT. No numbers, no symbols, no markdown, no emojis, no quotes, no extra text. Never use Kyro-Workspace. Never write any type words. Use only raw document keywords. Be specific and distinct.';
-                var raw = await Promise.race([
-                    callAPI(prompt, sys, null, { temperature: 0.2, skipVerify: true }),
-                    new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('timeout')); }, 3500); })
-                ]);
-                if (!raw) return null;
-                var t = raw.trim().split('\n')[0].replace(/["'`#*\-_\.]/g,'').replace(/[^A-Za-z\s]/g,' ').replace(/\d+/g,' ').replace(/\s+/g,' ').trim();
-                t = t.replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{2600}-\u{27BF}\u{1F900}-\u{1F9FF}]/gu,'').trim();
-                var ws = t.split(/\s+/).filter(Boolean).filter(function(w){ return !/\d/.test(w) && /^[A-Za-z]+$/.test(w); });
-                if (ws.length < 2) return null;
-                if (ws.length > 4) ws = ws.slice(0,4);
-                var title = ws.map(function(w){ return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase(); }).join(' ');
-                if (title.length < 5 || title.length > 80) return null;
-                if (/\d/.test(title)) return null;
-                if (/untitled/i.test(title)) return null;
-                if (/documind/i.test(title)) return null;
-                var low = title.toLowerCase();
-                if (low === 'summary notes' || low === 'untitled note' || low === 'generated content') return null;
-                var isPerfect = function(x){
-                    if(!x) return false;
-                    if(/documind/i.test(x)) return false;
-                    if(/\d/.test(x)) return false;
-                    var w=x.split(/\s+/).filter(Boolean);
-                    if(w.length<2||w.length>4) return false;
-                    if(/[^A-Za-z ]/.test(x)) return false;
-                    if(x.length<5||x.length>80) return false;
-                    if(/untitled/i.test(x)) return false;
-                    var low=x.toLowerCase();
-                    var forbiddenType = ['summary','summarize','notes','note','quiz','simple','simplify','study','pack','answer','question','document','content','untitled','generated','explanation','overview','ultra','revision','short','balanced','detailed','auto','concept','conceptual','one','page','pages','chapter','chapters','section','sections','paragraph','paragraphs','volume','volumes','part','parts','lesson','lessons','unit','units','module','modules','pagination','header','footer','index','contents','table','tables','figure','figures','diagram','diagrams','slide','slides','sheet','sheets','infinity','infinite','smart','general','aiultra','revisionultra','documind','flashcards','flashcard','cornell','mindmap','mind','map','flow','memory','teacher','eli5','competency','detailed','bullet','detailed','concise','mcq','true','false','fill','blanks','blank','assertion','reason','case','hots','q&a','aiflashcards','flashcardsq'];
-                    for(var fi=0;fi<forbiddenType.length;fi++){ if(low.indexOf(forbiddenType[fi])!==-1) return false; }
-                    if(low.indexOf('ai ultra')!==-1 || low.indexOf('aiultra')!==-1 || low.indexOf('aiflashcards')!==-1) return false;
-                    var contentPool=rawClean.toLowerCase();
-                    if(!contentPool || contentPool.trim().length < 20) contentPool=(genClean+' '+rawClean).toLowerCase();
-                    var matchCount=0;
-                    for(var wi=0;wi<w.length;wi++){ if(contentPool.indexOf(w[wi].toLowerCase())!==-1) matchCount++; }
-                    if(matchCount < Math.ceil(w.length*0.6)) return false;
-                    return true;
-                };
-                if (!isPerfect(title)) {
-                    try {
-                        var fixPrompt = 'Fix this title to be 2-4 words plain Title Case, clear and perfect, never use Kyro-Workspace, never write type/mode words like Summary, Notes, Quiz, Ultra, Short, Revision, Aiultra - only topic keywords. Title to fix: "' + title + '"\n\nGenerated Content:\n' + genClean.slice(0,600) + '\n\nOriginal Content Given To Model:\n' + rawClean.slice(0,600);
-                        var fixSys = 'You are a title fixer. Output ONLY 2-4 plain Title Case words, never Kyro-Workspace, never type words like Ultra/Revision/Short, only topic keywords, clear and perfect.';
-                        var fixed = await Promise.race([callAPI(fixPrompt, fixSys, null, {temperature:0.2, skipVerify:true}), new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout"))},2000);})]);
-                        if (fixed) {
-                            var ft = fixed.trim().split('\n')[0].replace(/["'`#*\-_\.]/g,'').replace(/[^A-Za-z\s]/g,' ').replace(/\d+/g,' ').replace(/\s+/g,' ').trim();
-                            ft = ft.split(/\s+/).filter(Boolean).filter(function(w){ return !/\d/.test(w) && /^[A-Za-z]+$/.test(w); }).slice(0,4).map(function(w){return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();}).join(' ');
-                            if (ft && isPerfect(ft) && !/documind/i.test(ft) && !/\d/.test(ft)) return ft;
-                        }
-                    } catch(e){}
-                    return null;
-                }
-                return title;
-            } catch(e){ return null; }
+                var api = window.KyroTitleGenerator;
+                if (!api || typeof api.generateAiTitle !== 'function' || typeof callAPI !== 'function') return null;
+                return await api.generateAiTitle({
+                    generated: generated || '',
+                    source: rawContent || '',
+                    noteType: noteType || '',
+                    callAPI: callAPI
+                });
+            } catch (e) { return null; }
         }
-        function generateFallbackTitlePlain(generated, rawContent) {
+
+        function generateFallbackTitlePlain(generated, rawContent, htmlContent) {
             try {
-                var rawOnly = (rawContent||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().replace(/master\s+study\s+notes\s*-*/gi,' ').replace(/\s+/g,' ').trim();
-                var combined = rawOnly;
-                if (!combined || combined.split(/\s+/).filter(function(w){ return w.length>3; }).length < 4) {
-                    combined = ((rawContent||'') + ' ' + (generated||'')).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().replace(/master\s+study\s+notes\s*-*/gi,' ').replace(/\s+/g,' ').trim();
-                }
-                if (!combined) return null;
-                var clean = combined.replace(/[#*`_~\[\]\(\)!|>\-]/g,' ').replace(/[^A-Za-z\s]/g,' ').replace(/\d+/g,' ').replace(/\s+/g,' ').trim().replace(/master\s+study\s+notes\s*-*/gi,' ').replace(/\s+/g,' ').trim();
-                clean = clean.replace(/\b(page|chapter|section|unit|lesson|module|part|volume|paragraph|figure|diagram|slide|sheet|pagination|header|footer|index|contents|table)\s*\d+[a-z]*\b/gi,' ').replace(/\b(infinity|infinite)\b/gi,' ').replace(/\b(page|pages|chapter|chapters|section|sections|unit|units|lesson|lessons|module|modules|part|parts|volume|volumes|paragraph|paragraphs|pagination|header|footer|index|contents|table|tables|figure|figures|diagram|diagrams|slide|slides|sheet|sheets)\b/gi,' ').replace(/\s+/g,' ').trim();
-                if (!clean) return null;
-                var stop = {the:1,a:1,an:1,and:1,or:1,of:1,in:1,on:1,for:1,to:1,with:1,is:1,are:1,was:1,were:1,be:1,this:1,that:1,it:1,as:1,by:1,at:1,we:1,you:1,has:1,have:1,had:1,will:1,would:1,can:1,could:1,should:1,also:1,from:1,into:1,about:1,more:1,very:1,just:1,than:1,then:1,there:1,their:1,been:1,being:1,which:1,what:1,when:1,where:1,how:1,why:1};
-                var forb = ['ultra','revision','short','balanced','detailed','summary','summarize','notes','note','quiz','simple','simplify','study','pack','answer','question','document','content','untitled','generated','explanation','overview','documind','aiultra','revisionultra','auto','concept','conceptual','one','page','pages','chapter','chapters','section','sections','paragraph','paragraphs','volume','volumes','part','parts','lesson','lessons','unit','units','module','modules','pagination','header','footer','index','contents','table','tables','figure','figures','diagram','diagrams','slide','slides','sheet','sheets','infinity','infinite','flashcards','flashcard','cornell','mindmap','mind','map','flow','memory','teacher','eli5','competency','bullet','detailed','concise','mcq','true','false','fill','blanks','blank','assertion','reason','case','hots','q&a','aiflashcards','flashcardsq'];
-                var bad = function(w){ if(/\d/.test(w)) return true; if(!/^[A-Za-z]+$/.test(w)) return true; if(w.length<3) return true; var l=w.toLowerCase(); if(stop[l]) return true; for(var i=0;i<forb.length;i++) if(l.indexOf(forb[i])!==-1) return true; return false; }
-                var words = clean.split(/\s+/).filter(function(w){ return w.length>2 && !bad(w); });
-                if (words.length < 2) return null;
-                var freq={}; var caseMap={};
-                for(var wi=0;wi<words.length;wi++){ var w=words[wi]; var wl=w.toLowerCase(); freq[wl]=(freq[wl]||0)+1; if(!caseMap[wl]) caseMap[wl]=w; }
-                var uniq=Object.keys(freq);
-                uniq.sort(function(a,b){ var d=freq[b]-freq[a]; if(d!==0) return d; return b.length-a.length; });
-                var pick=[];
-                for(var ui=0;ui<uniq.length && pick.length<3;ui++){ var k=uniq[ui]; if(bad(caseMap[k])) continue; pick.push(caseMap[k]); }
-                if(pick.length<2) return null;
-                if(pick.length>3) pick=pick.slice(0,3);
-                var t = pick.map(function(w){ return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase(); }).join(' ');
-                t = t.split(/\s+/).filter(function(w){ return !bad(w); }).slice(0,3).join(' ');
-                if(!t || /documind/i.test(t) || /\d/.test(t) || /[^A-Za-z ]/.test(t)) return null;
-                var low=t.toLowerCase();
-                for(var fj=0;fj<forb.length;fj++) if(low.indexOf(forb[fj])!==-1) return null;
-                var wt = t.split(/\s+/).filter(Boolean);
-                if(wt.length<2 || wt.length>3) {
-                    if(wt.length>3) t = wt.slice(0,3).join(' ');
-                    else return null;
-                }
-                return t;
-            } catch(e){ return null; }
+                var api = window.KyroTitleGenerator;
+                if (!api || typeof api.generateFallbackTitle !== 'function') return null;
+                return api.generateFallbackTitle({
+                    generated: htmlContent || generated || '',
+                    source: rawContent || ''
+                });
+            } catch (e) { return null; }
         }
 
         async function saveCurrentOutput(contentContainer, config, analysisId) {
@@ -9447,8 +9389,8 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                     var rawForTitle = '';
                     try { rawForTitle = (typeof ext !== 'undefined' && ext && (ext.full || ext.text)) ? (ext.full || ext.text) : ''; } catch(e2) {}
                     var ntForTitle = config ? (config.noteType || (config.quizTypes ? config.quizTypes.join(', ') : '') || 'Notes') : 'Notes';
-                    aiTitle = await generateAiTitlePlain(markdown || html, rawForTitle, ntForTitle);
-                    if (!aiTitle) aiTitle = generateFallbackTitlePlain(markdown || html, rawForTitle);
+                    aiTitle = await generateAiTitlePlain(html || markdown, rawForTitle, ntForTitle);
+                    if (!aiTitle) aiTitle = generateFallbackTitlePlain(markdown || html, rawForTitle, html);
                 } catch(e) {}
                 // Clean first heading in saved html to use clean title (fixes polluted MASTER STUDY NOTES - Aiultra... inside content)
                 if (aiTitle && html) {
@@ -9767,11 +9709,16 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (savedPanel) { savedPanel.classList.add('open'); if (savedBtn) savedBtn.classList.add('open'); refreshSavedNotes(); var s = document.getElementById('savedSearch'); if (s) s.focus(); } }
                 if (e.key === 'Escape' && savedPanel && savedPanel.classList.contains('open')) { /* handled by closeSavedPanel */ }
             });
-            setTimeout(function () {
+            var repairSavedTitles = function () {
                 if (window.DocuMindSave && DocuMindSave.fixBadTitles) {
                     DocuMindSave.fixBadTitles().then(function (c) { if (c > 0) { refreshSavedNotes(); toast('Fixed ' + c + ' titles', 'ok'); } }).catch(function () {});
                 }
-            }, 1500);
+            };
+            var titleRepairTimer = setTimeout(repairSavedTitles, 1500);
+            document.addEventListener('kyro:titlegeneratorready', function () {
+                clearTimeout(titleRepairTimer);
+                repairSavedTitles();
+            }, { once: true });
         })();
 
         function openSavedNote(id) {

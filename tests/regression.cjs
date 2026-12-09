@@ -34,6 +34,37 @@ test('fallback note storage can be cleared without touching unrelated data', asy
   assert.equal(localStorage.getItem('unrelated'), 'keep');
   assert.equal(localStorage.getItem('documind_saved_notes_v1'), null);
 });
+test('saved-note repair replaces off-topic AI titles with content-grounded titles', async () => {
+  const moduleSource = fs.readFileSync('assets/js/core/title-generator.js', 'utf8');
+  const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(moduleSource).toString('base64');
+  const titleApi = await import(moduleUrl);
+  const localStorage = storage();
+  localStorage.setItem('documind_saved_notes_v1', JSON.stringify([{
+    id: 'n-title-fix',
+    title: 'Quantum Entanglement in Stars',
+    markdown: '## Causes of the French Revolution\nSocial inequality and financial crisis led to revolution.',
+    html: '',
+    noteType: 'Notes',
+    tags: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  }]));
+  const ctx = vm.createContext({
+    window: { KyroTitleGenerator: titleApi },
+    localStorage,
+    Blob,
+    setTimeout,
+    clearTimeout,
+    Promise,
+    confirm: () => true
+  });
+  vm.runInContext(section('        (function () {\n            \'use strict\';\n\n            var DB_NAME', '    </script>'), ctx);
+  assert.equal(await ctx.window.DocuMindSave.fixBadTitles(), 1);
+  const note = await ctx.window.DocuMindSave.get('n-title-fix');
+  assert.equal(note.title, 'Causes of the French Revolution');
+  assert.doesNotMatch(note.title, /quantum|entanglement|stars/i);
+});
+
 test('aborting after response headers cancels a stalled stream', async () => {
   let started;
   const ready = new Promise(r => { started = r; });

@@ -55,6 +55,7 @@ The repository is currently a **static multi-page site with a large inline appli
 - `index.html` is the marketing landing page.
 - `app.html` contains the application's HTML, CSS, consent UI, storage layer, API client, generation pipeline, saved-notes UI, settings, onboarding, PDF viewer, and AI assistant.
 - There are currently no standalone `StorageManager.js`, `BYOKManager.js`, `NoteTaker.js`, `QuizEngine.js`, or `AIChatInterface.js` files.
+- `assets/js/core/title-generator.js` is the first extracted pure ES module; `assets/js/legacy-title-bridge.js` exposes its narrow legacy compatibility API.
 - The current storage implementation is the inline `DocuMindSave` IIFE exposed as `window.DocuMindSave`.
 - The current AI assistant is an inline IIFE exposed as `window.DocuMindChat`.
 - The current API/BYOK logic lives in a classic inline script and uses top-level legacy globals.
@@ -119,12 +120,14 @@ The current classic script exposes or relies on legacy names including:
 - `window.DocuMindPipeline`
 - `window.KyroConsent`
 - `window.DocuMindOnboarding`
+- `window.KyroTitleGenerator`
 - `window.__SM` and `window.__RR`
 - Legacy globals such as `KEY`, `API`, `MODELS`, `ACTIVE_MODEL`, `callAPI`, `files`, and `ext`
 
 Rules:
 
 - New modules must not reach into these globals directly except inside a dedicated legacy bridge.
+- `window.KyroTitleGenerator` is the documented exception introduced by the title-generator extraction: the pure module owns all title logic, and the bridge only exposes the functions still called by classic `app.html` code. It is covered by `tests/title-generator.cjs`.
 - The bridge must feature-detect APIs and degrade safely when a legacy feature is absent.
 - Preserve existing public method names and return shapes until all callers and tests are migrated.
 - Do not create a second source of truth for notes, chats, API keys, models, or generation state.

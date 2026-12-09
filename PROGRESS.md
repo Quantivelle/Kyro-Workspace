@@ -1,10 +1,10 @@
 # PROGRESS.md — Kyro-Workspace Build Log
 
-> **Last audited:** 2026-12-08
+> **Last audited:** 2026-12-09
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — `app.html` smoothness pass (see §7)
+> **Application code changed in this update:** Yes — saved-note title generation and first pure ES-module extraction (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -12,13 +12,14 @@
 
 Kyro-Workspace is a working static web application with local PDF extraction, AI-generated study material, saved notes, settings, onboarding, and a floating AI assistant.
 
-The current implementation is functional but concentrated in `app.html`. The next phase is not a rewrite. It is a careful extraction of storage, BYOK, note-taking, and chat behavior into native ES modules while preserving existing features and data.
+The current implementation is functional but still mostly concentrated in `app.html`; the saved-note title generator is the first concern extracted into a pure ES module. The next phase is not a rewrite. It is a careful extraction of storage, BYOK, note-taking, and chat behavior into native ES modules while preserving existing features and data.
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **23 tests passed, 0 failed** (10 original + 13 in the new `tests/perf.cjs`).
+- `node --test tests/*.cjs` passes: **34 tests passed, 0 failed** (23 previous + 11 title-generator/repair tests).
 - `git diff --check` is clean.
-- The 13 new tests pin the smoothness invariants added in §7: encoding integrity, inline-script parse, no markup rebuild during the page-load text animation, reveal fallbacks, no self-rewriting toggles, no full-viewport backdrop blur, no layout-property transitions on the app shell, lite-mode coverage of the perpetual animations, on-demand PDF loading, init not waiting for deferred scripts, passive scroll/touch listeners, paint-skipped closed panels, and overlay listener cleanup.
+- The title tests cover 4–6 word output, heading-based fallbacks, polluted mode labels, boilerplate removal, generic/off-topic rejection, possessive punctuation, AI grounding, prompt rules, empty content, the legacy bridge boundary, and storage-level repair of an existing bad title.
+- The earlier 13 smoothness tests remain in place and continue to pin encoding integrity, inline-script parse, no markup rebuild during the page-load text animation, reveal fallbacks, no self-rewriting toggles, no full-viewport backdrop blur, no layout-property transitions on the app shell, lite-mode coverage of the perpetual animations, on-demand PDF loading, init not waiting for deferred scripts, passive scroll/touch listeners, paint-skipped closed panels, and overlay listener cleanup.
 - Browser profiling on real low-end hardware is still outstanding — see §4.7.
 
 ## 2. Completed features
@@ -206,6 +207,30 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-09 — Saved-note titles are grounded, concise, and professional
+
+Reported symptom: AI-generated saved-item titles were sometimes meaningless or did not describe the saved content accurately.
+
+**Root causes**
+
+- The AI prompt forced **2–4 verbatim source words**, which encouraged keyword soup instead of a natural title.
+- The fallback selected words by **frequency and length**, so common but unrelated words could outrank the actual subject.
+- Validation relied on substring checks and accepted structurally clean titles without checking whether they matched the content.
+- A second AI correction call added latency and could still return the same kind of title.
+
+**What changed**
+
+- Extracted the title logic into the first pure ES module: `assets/js/core/title-generator.js`.
+- Added the documented legacy boundary `assets/js/legacy-title-bridge.js` / `window.KyroTitleGenerator`; the classic app feature-detects it and retains its old fallback if the module is unavailable.
+- New titles target **4–6 words**, professional Title Case, natural wording, and the actual subject rather than the note type or mode.
+- The AI receives authoritative source material plus generated context, with one bounded request and no second correction call.
+- Titles are rejected if they contain branding/type/instruction language, malformed text, repeated words, or insufficient overlap with the material.
+- Deterministic fallbacks now prefer real HTML/Markdown headings, expand short headings with related headings, and only then use a cleaned content phrase.
+- `DocuMindSave.fixBadTitles()` uses the same grounded rules to repair existing clearly bad or off-topic titles without changing the storage schema or keys.
+- Save and pipeline paths now pass rendered HTML headings into title generation when available.
+
+**Verification:** `node --test tests/*.cjs` → **34 passed, 0 failed**. `git diff --check` clean. Both ES modules parse. The new tests include a localStorage-backed `DocuMindSave.fixBadTitles()` regression that replaces “Quantum Entanglement in Stars” with “Causes of the French Revolution” for a French Revolution note. Browser visual/keyboard testing remains outstanding because this environment has no browser.
 
 ### 2026-12-08 continued — Floating activity card replaces the status pill
 
