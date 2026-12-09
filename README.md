@@ -79,6 +79,7 @@ Open **http://localhost:8080/**. A local HTTP server is recommended for PDF work
 ```text
 index.html       Landing page
 app.html         Browser application
+assets/js/       Extracted ES modules and legacy compatibility bridges
 privacy.html     Privacy policy
 license.html     License information
 trademarks.html  Trademark guidelines

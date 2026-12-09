@@ -34,6 +34,11 @@ The next phase should **extract concerns incrementally** into native ES modules 
 ├── README.md                  # Product overview and local run instructions
 ├── index.html                 # Landing page
 ├── app.html                   # Browser application; inline CSS and JS
+├── assets/
+│   └── js/
+│       ├── legacy-title-bridge.js # Narrow classic-script compatibility API
+│       └── core/
+│           └── title-generator.js # Pure 4–6 word saved-note title logic
 ├── privacy.html               # Privacy policy
 ├── license.html               # License information
 ├── trademarks.html            # Trademark guidelines
@@ -68,7 +73,7 @@ The next phase should **extract concerns incrementally** into native ES modules 
                                # DOM-rebuild safety, no layout transitions, lite mode
 ```
 
-There is currently no `/src`, `/assets`, or `/modules` directory. The absence of those directories is intentional in the current static implementation, not a missing checkout.
+There is currently no `/src` or `/modules` directory. The small `/assets/js` tree contains the first incremental extraction: the pure saved-note title generator and its legacy bridge. The rest of the application remains in the static `app.html` monolith.
 
 ## 3. Current runtime architecture
 
@@ -97,10 +102,11 @@ index.html
 
 1. A small inline head script that enables `html.lite` for slow or low-capability devices.
 2. Vendored deferred scripts: DOMPurify, pdf.js, Marked, KaTeX, and KaTeX auto-render.
-3. An inline splash-screen script.
-4. An inline consent script exposing `window.KyroConsent`.
-5. An inline storage script exposing `window.DocuMindSave`.
-6. A large classic script containing configuration, model discovery, API transport, generation, PDF handling, rendering, saved notes, settings, AI chat, onboarding, and initialization.
+3. An external ES-module bridge exposing the pure title generator as `window.KyroTitleGenerator` for the classic script.
+4. An inline splash-screen script.
+5. An inline consent script exposing `window.KyroConsent`.
+6. An inline storage script exposing `window.DocuMindSave`.
+7. A large classic script containing configuration, model discovery, API transport, generation, PDF handling, rendering, saved notes, settings, AI chat, onboarding, and initialization.
 
 This works, but the large classic script is the main maintenance risk. New work must not add more unrelated logic to it.
 
@@ -148,6 +154,7 @@ These are **logical modules inside `app.html`**, not separate files.
 | Stream renderer | `StreamRenderer`; `window.__SM` | Buffers and renders streamed Markdown at a controlled rate. |
 | Self-review renderer | `ReviewRenderer`; `window.__RR` | Displays review/fix/merge progress for generated content. |
 | Saved Notes UI | `renderSavedList`, `openSavedNote`, `loadSavedNotes` | Searches, selects, pins, renames, exports, opens, and deletes saved notes. |
+| Saved-note title generator | `assets/js/core/title-generator.js`; legacy bridge `window.KyroTitleGenerator` | Produces grounded 4–6 word Title Case titles, rejects generic/off-topic AI output, derives heading-based fallbacks, and repairs clearly bad existing titles without changing the storage schema. |
 | Settings controller | Inline IIFE | Manages API key, active model, privacy/legal links, onboarding replay, and Clear All Data. |
 | Onboarding controller | Inline IIFE; `window.DocuMindOnboarding` | Multi-step product tour and API-key entry. |
 | AI chat interface | Inline IIFE; `window.DocuMindChat` | Text-selection actions, floating chat windows, streaming responses, chat history, note context, and persistence. |
@@ -202,6 +209,18 @@ Current behavior:
 - Text-selection actions are registered through `window.DocuMindChat.addAction`.
 - Streaming uses the shared `callAPI` transport and supports stopping an active response.
 - The assistant can open, hide, clear, regenerate, copy, and restore note-related conversations.
+
+### 4.4 Saved-note title generation
+
+`assets/js/core/title-generator.js` is a pure ES module with injected AI transport and no application-global access. It:
+
+- asks the model for a natural **4–6 word** Title Case title describing the actual subject;
+- rejects branding, document-type labels, instructions, malformed output, and titles that are not grounded in the source/generated material;
+- falls back to real HTML/Markdown headings, expands short headings with related headings, and only then uses a cleaned phrase from the content;
+- removes the old frequency-based keyword ranking and verbatim-source-word constraint, both of which could produce accurate-looking but meaningless titles;
+- lets `DocuMindSave.fixBadTitles()` repair existing clearly bad or off-topic titles without changing note record shapes or storage keys.
+
+`assets/js/legacy-title-bridge.js` exposes the narrow `window.KyroTitleGenerator` API still required by the classic monolith and emits `kyro:titlegeneratorready` so the existing-title repair can run as soon as the module is available. New modules should import `core/title-generator.js` directly.
 
 ## 5. Current data flow
 
@@ -458,6 +477,7 @@ Must not:
 | `openrouter-client.js` | Provider-specific HTTP, SSE parsing, timeout and error mapping |
 | `key-store.js` | Encrypted key persistence and secure-context fallback |
 | `sanitizer.js` | Markdown/HTML sanitization boundary |
+| `title-generator.js` | Grounded 4–6 word saved-note titles and deterministic fallbacks |
 
 ## 10. Planned integration sequence
 
