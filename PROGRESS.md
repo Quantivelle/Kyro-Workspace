@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — saved-note title generation and first pure ES-module extraction (see §7)
+> **Application code changed in this update:** Yes — generation loading feedback, cancellation, and incremental module extraction (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -12,13 +12,14 @@
 
 Kyro-Workspace is a working static web application with local PDF extraction, AI-generated study material, saved notes, settings, onboarding, and a floating AI assistant.
 
-The current implementation is functional but still mostly concentrated in `app.html`; the saved-note title generator is the first concern extracted into a pure ES module. The next phase is not a rewrite. It is a careful extraction of storage, BYOK, note-taking, and chat behavior into native ES modules while preserving existing features and data.
+The current implementation is functional but still mostly concentrated in `app.html`; the saved-note title generator and generation-feedback controller are the first concerns extracted into native ES modules with narrow legacy bridges. The next phase is not a rewrite. It is a careful extraction of storage, BYOK, note-taking, and chat behavior into native ES modules while preserving existing features and data.
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **34 tests passed, 0 failed** (23 previous + 11 title-generator/repair tests).
+- `node --test tests/*.cjs` passes: **48 tests passed, 0 failed** (34 previous + 14 generation-feedback/cancellation tests).
 - `git diff --check` is clean.
-- The title tests cover 4–6 word output, heading-based fallbacks, polluted mode labels, boilerplate removal, generic/off-topic rejection, possessive punctuation, AI grounding, prompt rules, empty content, the legacy bridge boundary, and storage-level repair of an existing bad title.
+- The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
+- The title tests cover 4–6 word output, heading-based fallbacks, polluted mode labels, boilerplate removal, generic/off-topic rejection, possessive punctuation, AI grounding, prompt rules, empty content, cancellation, the legacy bridge boundary, and storage-level repair of an existing bad title.
 - The earlier 13 smoothness tests remain in place and continue to pin encoding integrity, inline-script parse, no markup rebuild during the page-load text animation, reveal fallbacks, no self-rewriting toggles, no full-viewport backdrop blur, no layout-property transitions on the app shell, lite-mode coverage of the perpetual animations, on-demand PDF loading, init not waiting for deferred scripts, passive scroll/touch listeners, paint-skipped closed panels, and overlay listener cleanup.
 - Browser profiling on real low-end hardware is still outstanding — see §4.7.
 
@@ -72,6 +73,7 @@ The current implementation is functional but still mostly concentrated in `app.h
 - [x] Inline PDF viewer.
 - [x] Summary, Q&A, notes, simplification, quiz, flashcard, and other generation modes.
 - [x] Unified generation pipeline with review, revision, validation, and cancellation.
+- [x] Explicit generation progress, first-response skeleton, heartbeat feedback, Stop, and low-end animation opt-outs.
 - [x] Streaming API responses with buffered rendering.
 - [x] Free-model discovery, caching, filtering, and fallback.
 - [x] Saved Notes panel with search, pinning, selection, bulk delete, export, and reopening.
@@ -207,6 +209,34 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-09 — Generation loading is explicit, cancellable, and low-end safe
+
+Reported symptom: generation could look stuck during analysis, review, title generation, final rendering, or concurrent Study Pack work, especially on slow devices.
+
+**Root causes**
+
+- Progress totals grew as rows were discovered, `done` could be incremented more than once, and the displayed percentage could move backward.
+- The output area remained empty until the first streamed paint, even when the activity card was visible.
+- Long AI calls had no distinct phase or patient "still working" feedback, and a stalled stream could leave the same message indefinitely.
+- The document pipeline exposed cancellation programmatically but had no visible Stop control.
+- Study Pack component requests did not share an abort signal, and concurrent rows could remain active after their tasks finished.
+- Error paths tore the card down or could enter the success state, while successful completion could be skipped when a row remained active.
+
+**What changed**
+
+- Extracted `assets/js/modules/generation-feedback.js` with a narrow `window.KyroGenerationFeedback` legacy bridge.
+- Added a stable stage plan, idempotent completed-step tracking, active-step visual progress, and a clamped percentage that never moves backward.
+- Added explicit success, failure, and stopping states. Only explicit success shows 100%; errors keep a terminal error state and re-enable the normal Generate controls for retry.
+- Added a visible Stop button wired to the existing `window.DocuMindPipeline.cancel` abort path; stopping before token one removes the skeleton and stopping after token one keeps a clearly labelled partial result.
+- Added a static first-response skeleton with one compositor-only sweep; it leaves on the first real content paint.
+- Added restrained heartbeat messages after five and twelve seconds of inactivity, including stalled streams, without rewriting the live region for every token.
+- Added distinct user-facing stages for title polishing, final quality review, rendering, and finalization.
+- Propagated one abort signal through normal generation and Study Pack analysis, generation, review, revision, title requests, retry backoff, and worker scheduling.
+- Added chat "Kyro is thinking…" feedback before token one and a low-frequency stalled-stream check that shows "Still working on your answer…" after eight seconds without tokens; registered its dots in lite mode.
+- Yields before heavy synchronous rendering so the activity card can paint on slow devices.
+
+**Verification:** `node --test tests/*.cjs` → **48 passed, 0 failed**. `git diff --check` clean. New module and bridge parse. Performance tests pin the skeleton and chat dots to lite/reduced-motion opt-outs and verify the sweep animates only `transform`. Browser visual/keyboard testing and real low-end profiling remain outstanding because this environment has no browser.
 
 ### 2026-12-09 — Saved-note titles are grounded, concise, and professional
 

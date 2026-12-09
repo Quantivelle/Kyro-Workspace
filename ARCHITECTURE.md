@@ -37,8 +37,11 @@ The next phase should **extract concerns incrementally** into native ES modules 
 ├── assets/
 │   └── js/
 │       ├── legacy-title-bridge.js # Narrow classic-script compatibility API
-│       └── core/
-│           └── title-generator.js # Pure 4–6 word saved-note title logic
+│       ├── legacy-generation-bridge.js # Generation-feedback compatibility API
+│       ├── core/
+│       │   └── title-generator.js # Pure 4–6 word saved-note title logic
+│       └── modules/
+│           └── generation-feedback.js # Progress card + first-response skeleton
 ├── privacy.html               # Privacy policy
 ├── license.html               # License information
 ├── trademarks.html            # Trademark guidelines
@@ -68,12 +71,14 @@ The next phase should **extract concerns incrementally** into native ES modules 
 │   └── standard_fonts/
 └── tests/
     ├── pages.cjs              # Metadata, landmarks, assets, sitemap, branding
-    ├── regression.cjs         # Model pricing, storage fallback, stream abort
+    ├── regression.cjs         # Model pricing, storage fallback, stream abort, generation lifecycle
+    ├── title-generator.cjs    # Grounded title output, fallbacks, cancellation, bridge boundary
+    ├── generation-feedback.cjs # Progress, Stop, heartbeat, completion/failure behavior
     └── perf.cjs               # Smoothness invariants: encoding, script parse,
                                # DOM-rebuild safety, no layout transitions, lite mode
 ```
 
-There is currently no `/src` or `/modules` directory. The small `/assets/js` tree contains the first incremental extraction: the pure saved-note title generator and its legacy bridge. The rest of the application remains in the static `app.html` monolith.
+There is currently no root `/src` or `/modules` directory. The small `/assets/js` tree contains the first incremental extractions: the pure saved-note title generator and the dependency-injected generation-feedback controller, each with a narrow legacy bridge. The rest of the application remains in the static `app.html` monolith.
 
 ## 3. Current runtime architecture
 
@@ -133,8 +138,8 @@ Rules for new components:
 9. Heavy vendor libraries load on demand, not from a `<head>` tag. Deferred scripts must finish executing before `DOMContentLoaded`, so anything deferred delays first-run initialisation. `pdf.js` is loaded through `ensurePdfJs()`; `init()` runs at parse time and must never depend on a vendored global.
 10. Do not build DOM for a panel that is closed. Render on open; keep counters and labels updated through the cheap path.
 11. A transient card (currently the generation activity card) owns its node. A removal timeout must capture the node it will remove, never look the node up again through a shared variable — otherwise a show that follows a hide deletes the card it just created. Every teardown path also clears its interval and any `body` state flag.
-12. Progress feedback must be derived from real completed work, never from a timer. If the total is unknown, hold the divider one ahead of the completed count so the bar cannot read 100% before the job ends, and report the same numbers in text and in the bar.
-13. A live region (`aria-live`) goes on the one line that changes per step, not on the card: a ticking elapsed clock inside a live region announces every half second.
+12. Progress feedback must be derived from real completed work, never from a timer. Predeclare the known stage plan when possible, count each step once, include the active step in the visual bar without calling it complete in the text count, and clamp the displayed value so newly discovered work can never move it backward. Only an explicit successful completion may show 100%; failure and cancellation are terminal non-success states.
+13. A live region (`aria-live`) goes on the one line that changes per step, not on the card: a ticking elapsed clock inside a live region announces every half second. Long AI calls and stalled streams receive restrained heartbeat messages; active streaming must not rewrite the same live text for every token.
 
 ## 4. Existing core modules and logical sections
 
@@ -152,6 +157,7 @@ These are **logical modules inside `app.html`**, not separate files.
 | Generation pipeline | `window.DocuMindPipeline` | Coordinates understanding, topic mapping, content generation, review, revision, validation, caching, and cancellation. |
 | API transport | `callAPI`, `callAPIWithRetry` | Sends direct OpenRouter chat-completion requests, streams SSE responses, handles model fallback, retries, continuation, and aborts. |
 | Stream renderer | `StreamRenderer`; `window.__SM` | Buffers and renders streamed Markdown at a controlled rate. |
+| Generation feedback | `assets/js/modules/generation-feedback.js`; legacy bridge `window.KyroGenerationFeedback` | Owns monotonic progress, stage/heartbeat messages, Stop, completion/failure teardown, and the first-response skeleton without framework or storage dependencies. |
 | Self-review renderer | `ReviewRenderer`; `window.__RR` | Displays review/fix/merge progress for generated content. |
 | Saved Notes UI | `renderSavedList`, `openSavedNote`, `loadSavedNotes` | Searches, selects, pins, renames, exports, opens, and deletes saved notes. |
 | Saved-note title generator | `assets/js/core/title-generator.js`; legacy bridge `window.KyroTitleGenerator` | Produces grounded 4–6 word Title Case titles, rejects generic/off-topic AI output, derives heading-based fallbacks, and repairs clearly bad existing titles without changing the storage schema. |
@@ -222,6 +228,14 @@ Current behavior:
 
 `assets/js/legacy-title-bridge.js` exposes the narrow `window.KyroTitleGenerator` API still required by the classic monolith and emits `kyro:titlegeneratorready` so the existing-title repair can run as soon as the module is available. New modules should import `core/title-generator.js` directly.
 
+### 4.5 Generation feedback and cancellation
+
+`assets/js/modules/generation-feedback.js` is a dependency-injected browser module. It owns the activity-card DOM, its interval, collapse behavior, Stop control, and all teardown. `createGenerationSkeleton()` creates the static output placeholder shown before the first real paint. `assets/js/legacy-generation-bridge.js` exposes only these two factories as `window.KyroGenerationFeedback`; `app.html` dynamically imports the bridge if a generation starts before the deferred module has finished loading.
+
+The progress controller receives a stable stage plan for normal generation and the full component plan for Study Pack. Completed labels are stored in a `Set`, the active step contributes to the visual bar but not the completed text count, and the displayed percentage is clamped so late rows cannot move it backward. `complete()` is the only path to 100%; `fail()` and Stop are terminal non-success states. Long non-streaming calls and stalled streams get patient heartbeat copy, while fresh tokens only update a timestamp instead of rewriting the live region per token.
+
+`runPipelineToUI` and `generateStudyPack` own one `AbortController` exposed through the existing `window.DocuMindPipeline.cancel` path. The signal reaches shared analysis, generation, review, revision, title generation, retry backoff, final AI review, and every Study Pack worker. The card's Stop button calls the same cancellation path as the public API. Stop before token one removes the skeleton and shows a stopped message; Stop after token one preserves the partial output with a stopped badge. Study Pack stops scheduling new components after abort, and normal generation yields before heavy synchronous rendering so the status card can paint. Chat keeps a pre-token thinking label and a one-second stalled-stream check; the check only inserts a status line after eight seconds without tokens and does no per-token DOM work.
+
 ## 5. Current data flow
 
 ### 5.1 Consent and startup
@@ -242,10 +256,14 @@ User selects PDF
     → pdf.js parses the file in the browser
     → Extracted text/HTML enters the `ext` workspace state
     → User chooses a generator and options
+    → Activity card mounts with a stable stage plan and Stop control
+    → First-response skeleton occupies the output area
     → Generation pipeline builds prompts and selects a model
     → callAPI sends a direct HTTPS request to OpenRouter
     → User's API key is attached only to the provider request
-    → Streamed response is buffered and rendered
+    → Streamed response is buffered and rendered; skeleton leaves on first paint
+    → Review, revision, validation, title, final review, and rendering report distinct stages
+    → Explicit success shows 100% and holds a completion state; failure/Stop do not
     → Markdown is sanitized and math is rendered
     → User can save the output through DocuMindSave
 ```
@@ -478,6 +496,7 @@ Must not:
 | `key-store.js` | Encrypted key persistence and secure-context fallback |
 | `sanitizer.js` | Markdown/HTML sanitization boundary |
 | `title-generator.js` | Grounded 4–6 word saved-note titles and deterministic fallbacks |
+| `generation-feedback.js` | Monotonic generation progress, heartbeat feedback, Stop, and first-response skeleton |
 
 ## 10. Planned integration sequence
 

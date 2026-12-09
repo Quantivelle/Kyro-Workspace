@@ -108,11 +108,24 @@ test('lite mode disables the perpetual decorative animations', () => {
   const end = html.indexOf('.oc { contain:layout style', start);
   const block = html.slice(start, end);
   for (const selector of ['.badge', '#toggleBtn.show-mode', '.sp-step.active',
-    '.btn.gen-active::after', '.splash-sheen', '.splash-track i', '.ai-chip-dot', '.skel']) {
+    '.btn.gen-active::after', '.splash-sheen', '.splash-track i', '.ai-chip-dot', '.skel',
+    '.generation-skeleton__line::after', '.ai-typing-dot']) {
     assert.ok(block.includes(selector), 'lite mode must neutralise ' + selector);
   }
   assert.ok(/animation: none !important;/.test(block), 'lite mode must stop animations outright');
   assert.ok(/opacity: 1 !important/.test(block), 'lite mode must force entrance-reveal content visible');
+});
+
+test('generation loading loops animate compositor properties and honour reduced motion', () => {
+  const sweep = html.match(/@keyframes generationSweep \{([^\n]*)\}/);
+  assert.ok(sweep, 'generation skeleton sweep is missing');
+  assert.ok(/transform:/.test(sweep[1]), 'skeleton sweep must use transform');
+  assert.ok(!/(?:width|height|top|left|margin|padding):/.test(sweep[1]),
+    'skeleton sweep must never animate layout properties');
+  assert.ok(/\.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
+    'reduced motion must stop the skeleton sweep');
+  assert.ok(/\.sp-orb::after, \.sp-step\.active \.sp-dot::after, \.asp, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
+    'reduced motion must stop every activity-card loop');
 });
 
 function cssRuleBody(selector) {
