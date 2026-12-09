@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://openrouter.ai; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; media-src 'none'; manifest-src 'self'">
     <script type="module" src="assets/js/legacy-title-bridge.js"></script>
+    <script type="module" src="assets/js/legacy-generation-bridge.js"></script>
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <meta http-equiv="X-Frame-Options" content="DENY">
@@ -580,6 +581,8 @@
         html.lite .stream-cursor::after,
         html.lite .review-caret::after,
         html.lite .review-scan::after,
+        html.lite .generation-skeleton__line::after,
+        html.lite .ai-typing-dot,
         html.lite .ai-caret,
         html.lite .live-cursor { animation: none !important; }
         /* Reveal-free rendering: content must be visible even if the observer never fires. */
@@ -1347,13 +1350,42 @@
         .sp-step.active .sp-step-text { color:var(--tx1); font-weight:600; }
         .sp-step.active .sp-dot::after { content:''; position:absolute; inset:-4px; border-radius:50%; border:1.5px solid rgba(23,30,25,0.26); animation:spPulse 1.9s ease-out infinite; }
         .sp-ft { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.4rem 0.85rem 0.5rem; border-top:1px solid rgba(23,30,25,0.08); font-size:0.64rem; color:var(--tx2); font-variant-numeric:tabular-nums; letter-spacing:0.01em; }
+        .sp-ft-meta { display:flex; align-items:center; gap:0.5rem; min-width:0; }
+        .sp-time { opacity:0.7; }
+        .sp-cancel { flex:0 0 auto; min-height:30px; padding:0.18rem 0.58rem; border:1px solid rgba(23,30,25,0.16); border-radius:var(--r-full); color:var(--tx2); font-size:0.66rem; font-weight:700; line-height:1; cursor:pointer; transition:transform 0.15s; }
+        .sp-cancel:hover { background:var(--bg3); border-color:rgba(23,30,25,0.3); color:var(--tx1); }
+        .sp-cancel:active { transform:scale(0.96); }
+        .sp-cancel:focus-visible { outline:2px solid var(--tx1); outline-offset:2px; }
+        .sp-cancel[disabled] { cursor:default; opacity:0.5; }
         .status-panel.min .sp-list, .status-panel.min .sp-ft { display:none; }
+        .status-panel.stopping .sp-orb::after { animation-duration:1.8s; }
+        .status-panel.stopping .sp-sub { color:var(--tx2); }
         .status-panel.done .sp-orb { background:linear-gradient(145deg,#059669,#047857); }
         .status-panel.done .sp-orb::after { animation:none; border-color:rgba(4,120,87,0.4); }
         .status-panel.done .sp-spark { display:none; }
         .status-panel.done .sp-check { display:block; }
         .status-panel.done .sp-fill { background:linear-gradient(90deg,#34d399,var(--ok)); }
+        .status-panel.done .sp-pct { color:var(--ok); }
+        .status-panel.done .sp-sub { color:var(--ok); font-weight:600; }
+        .status-panel.error { border-color:rgba(220,38,38,0.26); }
+        .status-panel.error .sp-orb { background:#dc2626; }
+        .status-panel.error .sp-orb::after { animation:none; }
+        .status-panel.error .sp-sub { color:#b91c1c; white-space:normal; line-height:1.35; padding-right:0.25rem; }
+        .status-panel.error .sp-pct { color:#b91c1c; }
         @keyframes spPulse { 0% { transform:scale(0.72); opacity:0.55; } 70% { transform:scale(1.45); opacity:0; } 100% { opacity:0; } }
+
+        /* First-response skeleton: static geometry plus one compositor-only sweep.
+           It occupies the output area before token one and is removed as soon as real
+           content paints, so the page never looks like it has stopped responding. */
+        .generation-skeleton { display:grid; gap:0.68rem; width:100%; max-width:720px; padding:0.55rem 0 0.75rem; contain:layout paint; }
+        .generation-skeleton__line { position:relative; display:block; width:92%; height:10px; overflow:hidden; border-radius:5px; background:rgba(23,30,25,0.065); }
+        .generation-skeleton__line::after { content:''; position:absolute; inset:0; background:linear-gradient(100deg,transparent 18%,rgba(255,255,255,0.68) 48%,transparent 76%); transform:translateX(-110%); animation:generationSweep 1.55s ease-in-out infinite; }
+        .generation-skeleton__line--heading { width:47%; height:18px; margin-bottom:0.28rem; border-radius:6px; }
+        .generation-skeleton__line--full { width:94%; }
+        .generation-skeleton__line--short { width:68%; }
+        .generation-skeleton__line--medium { width:82%; }
+        .generation-skeleton__line--block { width:94%; height:68px; margin:0.2rem 0; border-radius:10px; }
+        @keyframes generationSweep { 0% { transform:translateX(-110%); } 62%,100% { transform:translateX(110%); } }
         @media (max-width:720px) {
             .status-panel { left:0.6rem; right:0.6rem; bottom:0.6rem; width:auto; max-width:none; transform-origin:bottom center; }
             .sp-list { max-height:min(38vh,232px); }
@@ -1362,7 +1394,7 @@
         }
         @media (prefers-reduced-motion:reduce) {
             .status-panel { transition-duration:0.01s; }
-            .sp-orb::after, .sp-step.active .sp-dot::after, .asp { animation:none !important; }
+            .sp-orb::after, .sp-step.active .sp-dot::after, .asp, .generation-skeleton__line::after { animation:none !important; }
         }
         /* Streaming cursor animation improvements */
         .stream-cursor::after { content:'|'; color:var(--tx1); animation:blink 0.8s step-end infinite; margin-left:2px; font-weight:700; }
@@ -2076,10 +2108,12 @@
         .fc-btn:disabled { opacity:0.35; cursor:default; }
         .fc-btn:hover:not(:disabled) { border-color:var(--tx1); color:var(--tx1); }
         .fc-count { font-size:0.62rem; color:var(--tx2); white-space:nowrap; }
-        .ai-typing { display:inline-flex; gap:3px; align-items:center; padding:0.2rem 0; }
-        .ai-typing span { width:6px; height:6px; border-radius:50%; background:var(--ac1); animation:aiBounce 1s ease-in-out infinite; }
-        .ai-typing span:nth-child(2) { animation-delay:0.15s; }
-        .ai-typing span:nth-child(3) { animation-delay:0.3s; }
+        .ai-typing { display:inline-flex; gap:4px; align-items:center; padding:0.2rem 0; color:var(--tx2); font-size:0.72rem; }
+        .ai-typing-label { margin-right:0.2rem; }
+        .ai-stream-status { padding:0.15rem 0 0.4rem; color:var(--tx2); font-size:0.68rem; }
+        .ai-typing-dot { width:6px; height:6px; border-radius:50%; background:var(--ac1); animation:aiBounce 1s ease-in-out infinite; }
+        .ai-typing-dot + .ai-typing-dot { animation-delay:0.15s; }
+        .ai-typing-dot + .ai-typing-dot + .ai-typing-dot { animation-delay:0.3s; }
         @keyframes aiBounce { 0%,100% { transform:translateY(0); opacity:0.5; } 50% { transform:translateY(-4px); opacity:1; } }
         .ai-caret { display:inline-block; width:7px; height:14px; margin-left:2px; background:var(--ac1); vertical-align:text-bottom; animation:blink 0.7s step-end infinite; border-radius:1px; }
         .live-cursor { display:inline-block; width:8px; height:1.05em; margin-left:2px; background:var(--ac1); vertical-align:text-bottom; animation:blink 0.7s step-end infinite; border-radius:2px; }
@@ -5366,6 +5400,44 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 return active;
             } catch(e) { return null; }
         }
+        function generationWait(ms, signal) {
+            return new Promise(function(resolve, reject) {
+                if (signal && signal.aborted) { reject(new Error('Generation stopped')); return; }
+                var timer = setTimeout(function() {
+                    if (signal) { try { signal.removeEventListener('abort', onAbort); } catch(e) {} }
+                    resolve();
+                }, ms);
+                function onAbort() {
+                    clearTimeout(timer);
+                    try { signal.removeEventListener('abort', onAbort); } catch(e) {}
+                    reject(new Error('Generation stopped'));
+                }
+                if (signal) { try { signal.addEventListener('abort', onAbort, { once: true }); } catch(e) {} }
+            });
+        }
+        function generationFrame(signal) {
+            return new Promise(function(resolve, reject) {
+                if (signal && signal.aborted) { reject(new Error('Generation stopped')); return; }
+                var settled = false;
+                var timer = setTimeout(finish, 120);
+                function finish() {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    if (signal) { try { signal.removeEventListener('abort', onAbort); } catch(e) {} }
+                    resolve();
+                }
+                function onAbort() {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    try { signal.removeEventListener('abort', onAbort); } catch(e) {}
+                    reject(new Error('Generation stopped'));
+                }
+                if (signal) { try { signal.addEventListener('abort', onAbort, { once: true }); } catch(e) {} }
+                try { requestAnimationFrame(finish); } catch(e) { finish(); }
+            });
+        }
         async function callAPIWithRetry(prompt, systemPrompt, onProgress, opts) {
             opts = opts || {};
             let lastErr = null;
@@ -5373,11 +5445,13 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 try { return await callAPI(prompt, systemPrompt, onProgress, opts); }
                 catch(e) {
                     lastErr = e;
+                    if (opts.signal && opts.signal.aborted) throw new Error('Generation stopped');
                     const m = String((e && e.message) || '').toLowerCase();
                     const retryable = /timed out|timeout|temporarily|busy|switching|429|500|502|503|network|fetch|failed/i.test(m);
                     const fatal = /api key|rejected|unauthorized|401|403|unsupported|invalid request|not configured|stopped/i.test(m);
                     if (fatal || a >= MAX_API_RETRIES || !retryable) throw e;
-                    await new Promise(r => setTimeout(r, 900 * Math.pow(2, a)));
+                    setStatusMessage('Connection issue — retrying this step…');
+                    await generationWait(900 * Math.pow(2, a), opts.signal);
                 }
             }
             throw lastErr || new Error('All models failed');
@@ -5773,7 +5847,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                         if (Array.isArray(j.invalidItems)) invalidItems = invalidItems.concat(j.invalidItems);
                         if (j.status === 'fail' && !issues.length) issues.push({ sev: 'error', msg: 'AI reviewer flagged factual problems' });
                     }
-                } catch(e) { /* reviewer failure is non-fatal; static evidence stands */ }
+                } catch(e) { if (args && args.signal && args.signal.aborted) throw e; /* reviewer failure is non-fatal; static evidence stands */ }
             }
             const errs = issues.filter(i => i.sev === 'error').length + unsupportedItems.length + invalidItems.filter(x => /bad-option|bad-topic/.test(x)).length;
             const warns = issues.filter(i => i.sev !== 'error').length;
@@ -5811,7 +5885,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                                 if (r.applied > 0) { merged = current.markdown ? r.text : r.text; fixed += r.applied; }
                             } else if (edits && !edits.length) { remaining = remaining.filter(i => i.sev !== 'error'); break; }
                         }
-                    } catch(e) {}
+                    } catch(e) { if (signal && signal.aborted) throw e; }
                     if (merged == null) {
                         merged = await callAPIWithRetry(
                             REVISION_PROMPTS.targeted(labelFor(current.type), current.markdown, errorsOnly.map(i => '- ' + i.msg).join('\n')),
@@ -5824,7 +5898,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                         remaining = re.issues || [];
                         if (!remaining.filter(i => i.sev === 'error').length) break;
                     } else break;
-                } catch(e) { break; }
+                } catch(e) { if (signal && signal.aborted) throw e; break; }
             }
             const stillErr = remaining.filter(i => i.sev === 'error');
             if (stillErr.length) {
@@ -5871,16 +5945,16 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 overall: +overall.toFixed(3)
             };
         }
-        async function generateContentTitle(source, generatedContent) {
+        async function generateContentTitle(source, generatedContent, signal) {
             try {
                 if (typeof generateAiTitlePlain === 'function') {
                     const t = await generateAiTitlePlain(
                         (generatedContent && generatedContent.html) || (generatedContent && generatedContent.markdown) || '',
                         (source && (source.fullText || source.text)) || '',
-                        labelFor(generatedContent && generatedContent.type));
+                        labelFor(generatedContent && generatedContent.type), signal);
                     if (t && t.length >= 4) return t;
                 }
-            } catch(e) {}
+            } catch(e) { if (signal && signal.aborted || /Generation stopped/i.test(e && e.message || '')) throw e; }
             try {
                 if (typeof generateFallbackTitlePlain === 'function') {
                     const t = generateFallbackTitlePlain(
@@ -5951,35 +6025,39 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             spStep('AI self-review', 'active'); prog('review');
             let review;
             try { review = await selfReviewGeneratedContent({ source: understood, understoodContent: understood, topicMap: topicMap, generatedContent: generated, contentType: type, config: config, signal: signal }); }
-            catch(e) { review = { status: 'unknown', score: 0.7, issues: [], coverage: { score: 0.8, missingTopics: [] }, accuracy: { score: 0.8, unsupportedItems: [] }, structure: { score: 0.9, invalidItems: [] }, style: { score: 0.9, violations: [] } }; }
+            catch(e) { if (signal && signal.aborted) throw e; review = { status: 'unknown', score: 0.7, issues: [], coverage: { score: 0.8, missingTopics: [] }, accuracy: { score: 0.8, unsupportedItems: [] }, structure: { score: 0.9, invalidItems: [] }, style: { score: 0.9, violations: [] } }; }
             spStep('AI self-review', 'done');
             let revised = generated, revInfo = { attempts: 0, fixed: 0, remaining: [] };
             if (review.status === 'fail') {
                 spStep('Fixing issues', 'active'); prog('revise');
                 try { const r = await reviseGeneratedContent({ generatedContent: generated, review: review, source: understood, topicMap: topicMap, config: config, signal: signal }); revised = r.content; revInfo = r; }
-                catch(e) { revInfo.remaining = review.issues; }
+                catch(e) { if (signal && signal.aborted) throw e; revInfo.remaining = review.issues; }
                 spStep('Fixing issues', 'done');
-                try { review = await selfReviewGeneratedContent({ source: understood, understoodContent: understood, topicMap: topicMap, generatedContent: revised, contentType: type, config: config, signal: signal }); } catch(e) {}
+                spStep('Rechecking fixes', 'active'); setStatusMessage('Rechecking the revised study material…');
+                try { review = await selfReviewGeneratedContent({ source: understood, understoodContent: understood, topicMap: topicMap, generatedContent: revised, contentType: type, config: config, signal: signal }); } catch(e) { if (signal && signal.aborted) throw e; }
+                spStep('Rechecking fixes', 'done');
             }
             spStep('Validating output', 'active'); prog('validate');
             let validation = { ok: true, warnings: [] };
             try { validation = validateGeneratedContent(revised, type, config); }
             catch(e) { throw (e instanceof ValidationError) ? e : new ValidationError(e.message || 'Validation failed'); }
             spStep('Validating output', 'done');
-            spStep('Creating final output', 'active'); prog('finalize');
-            const title = await generateContentTitle(understood, revised);
+            spStep('Polishing output', 'active'); prog('title');
+            setStatusMessage('Creating a clear, accurate title…');
+            const title = await generateContentTitle(understood, revised, signal);
+            if (signal && signal.aborted) throw new ContentGenerationError('Generation stopped');
             const final = createFinalOutput({ generatedContent: revised, review: review, topicMap: topicMap, config: config, title: title });
             final.validation = validation;
             final.revision = revInfo;
-            spStep('Creating final output', 'done');
+            spStep('Polishing output', 'done'); prog('finalize');
             return final;
         }
-        async function runWithConcurrency(tasks, limit) {
+        async function runWithConcurrency(tasks, limit, signal) {
             limit = Math.max(1, Math.min(5, limit || 3));
             const results = new Array(tasks.length);
             let idx = 0;
             async function worker() {
-                while (idx < tasks.length) {
+                while (idx < tasks.length && !(signal && signal.aborted)) {
                     const i = idx++;
                     try { results[i] = { ok: true, value: await tasks[i]() }; }
                     catch(e) { results[i] = { ok: false, error: e }; }
@@ -5995,12 +6073,14 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             const outEl = opts.outEl, btn = opts.btn, task = opts.task, label = opts.label || opts.task;
             const config = normalizeGenerationConfig(opts.config);
             if (!tryAcquireLock(label, btn)) return null;
-            if (typeof showStatusPanel === 'function') showStatusPanel(label);
-            spStep('Understanding content', 'active');
             const controller = new AbortController();
+            let generationMounted = false;
             __pipelineAbort = controller;
             if (opts.signal) { try { opts.signal.addEventListener('abort', () => controller.abort(), { once: true }); } catch(e) {} }
             try {
+                if (typeof showStatusPanel === 'function') await showStatusPanel(label);
+                spStep('Understanding content', 'active');
+                await new Promise(function(resolve) { setTimeout(resolve, 0); });
                 const srcText = (opts.content && opts.content.trim()) ? opts.content : ((typeof ext !== 'undefined' && ext && (ext.full || ext.text)) ? (ext.full || ext.text) : '');
                 if (!srcText || !srcText.trim()) { toast('Extract content first', 'wa'); throw new ValidationError('Extract content first'); }
                 const container = E('div', { className: 'oc' });
@@ -6011,30 +6091,44 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 container.appendChild(contentDiv);
                 outEl.innerHTML = '';
                 outEl.appendChild(container);
+                generationMounted = true;
                 try { if (typeof marked !== 'undefined') marked.setOptions({ breaks: true, gfm: true, headerIds: false, mangle: false }); } catch(e) {}
-                StreamRenderer.startStreaming(container, contentDiv);
+                const firstTokenSkeleton = window.KyroGenerationFeedback && typeof window.KyroGenerationFeedback.createGenerationSkeleton === 'function'
+                    ? window.KyroGenerationFeedback.createGenerationSkeleton() : null;
+                StreamRenderer.startStreaming(container, contentDiv, {
+                    onFirstPaint: function() { if (firstTokenSkeleton && firstTokenSkeleton.parentNode) firstTokenSkeleton.parentNode.removeChild(firstTokenSkeleton); }
+                });
+                if (firstTokenSkeleton) contentDiv.appendChild(firstTokenSkeleton);
                 const final = await generateContentPipeline({
                     content: srcText, contentType: opts.contentType || 'notes', config: config,
                     question: opts.question || null, signal: controller.signal,
                     onProgress: function(p) {
-                        if (typeof p === 'string') { if (p.length >= 3) StreamRenderer.pushText(p); }
+                        if (typeof p === 'string') { if (p.length >= 3) { markStatusStreaming(); StreamRenderer.pushText(p); } }
                         else if (p && typeof p === 'object' && p.stage === 'generate-stream') { /* stage tick */ }
                     }
                 });
+                spStep('Final quality review', 'active');
+                setStatusMessage('Running a final quality review…');
                 await StreamRenderer.drain(550);
                 StreamRenderer.pauseLive();
                 let correctedResult = final.markdown;
                 try {
                     if (typeof runSelfReview === 'function') {
-                        const review = await runSelfReview(correctedResult, container, contentDiv, { label: label, prompt: correctedResult.slice(0, 1500), expectLong: true, endLabel: label });
+                        const review = await runSelfReview(correctedResult, container, contentDiv, { label: label, prompt: correctedResult.slice(0, 1500), expectLong: true, endLabel: label, signal: controller.signal });
                         if (review && review.text) correctedResult = review.text;
                     }
-                } catch(e) {}
+                } catch(e) { if (controller.signal.aborted) throw e; }
+                if (controller.signal.aborted) throw new GenerationError('Generation stopped');
+                spStep('Final quality review', 'done');
+                spStep('Rendering output', 'active');
+                setStatusMessage('Rendering your finished study material…');
                 let recallHtml = correctedResult;
                 try {
                     if (config.advanced && config.advanced.indexOf('Active Recall') !== -1 && typeof injectActiveRecall === 'function') recallHtml = injectActiveRecall(correctedResult);
                 } catch(e) {}
                 try { modelBadge.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3" fill="#047857"/></svg> ' + esc(AI_DISPLAY_NAME); } catch(e) {}
+                await new Promise(function(resolve) { setTimeout(resolve, 0); });
+                if (controller.signal.aborted) throw new GenerationError('Generation stopped');
                 StreamRenderer.stopStreaming(recallHtml);
                 try {
                     const fh = container.querySelector('h1,h2');
@@ -6058,6 +6152,10 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                         try { const gp = detectKnowledgeGaps(ext.text, container); if (gp && gp.catch) gp.catch(function() {}); } catch(e) {}
                     }
                 } catch(e) {}
+                spStep('Rendering output', 'done');
+                spStep('Finalizing output', 'active');
+                setStatusMessage('Finishing up — your study material is ready.');
+                spStep('Finalizing output', 'done');
                 hideStatusPanel();
                 StreamRenderer.destroy();
                 __pipelineAbort = null;
@@ -6065,19 +6163,22 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 toast(task + ' done', 'ok');
                 return final;
             } catch(e) {
-                try { StreamRenderer.destroy(); } catch(se) {}
-                try { hideStatusPanel(); } catch(se) {}
-                __pipelineAbort = null;
                 const msg = String((e && e.message) || 'Unknown error');
+                const stopped = controller.signal.aborted || msg === 'Generation stopped';
+                if (stopped) {
+                    try { const partial = StreamRenderer._full || ''; if (partial.trim()) StreamRenderer.stopStreaming(partial); } catch(se) {}
+                }
+                try { StreamRenderer.destroy(); } catch(se) {}
+                __pipelineAbort = null;
                 const friendlyMsg = (/API key|unauthorized|401/.test(msg)) ? 'AI service authentication failed. Please check your API key configuration.'
                     : (/All models|timed out/.test(msg)) ? 'AI service is temporarily unavailable. Please try again later.'
                     : 'Unable to generate content: ' + msg;
-                if (msg === 'Generation stopped' || /aborted|abort/i.test(msg) && controller.signal.aborted) toast('Generation paused', 'in', 2000);
-                else { try { outEl.innerHTML = '<div style="color:var(--err);padding:0.75rem;"><strong>Error:</strong> ' + esc(friendlyMsg) + '</div>'; } catch(se) {} toast(friendlyMsg, 'er'); }
+                if (stopped) { try { hideStatusPanel(true); } catch(se) {} if (generationMounted) renderStoppedGeneration(outEl); toast('Generation stopped', 'in', 2000); }
+                else { try { failStatusPanel(friendlyMsg); } catch(se) {} try { outEl.innerHTML = '<div style="color:var(--err);padding:0.75rem;"><strong>Error:</strong> ' + esc(friendlyMsg) + '</div>'; } catch(se) {} toast(friendlyMsg, 'er'); }
                 return null;
             } finally { try { releaseGenLock(); } catch(e) {} }
         }
-        function cancelPipeline() { try { if (__pipelineAbort) __pipelineAbort.abort(); } catch(e) {} }
+        function cancelPipeline() { markStatusStopping(); try { if (__pipelineAbort) __pipelineAbort.abort(); } catch(e) {} }
         try { window.DocuMindPipeline = Object.assign(window.DocuMindPipeline || {}, { generateContentPipeline: generateContentPipeline, understandExtractedContent: understandExtractedContent, buildTopicMap: buildTopicMap, getContentGenerator: getContentGenerator, validateGeneratedContent: validateGeneratedContent, selfReviewGeneratedContent: selfReviewGeneratedContent, reviseGeneratedContent: reviseGeneratedContent, createFinalOutput: createFinalOutput, normalizeGenerationConfig: normalizeGenerationConfig, selectModel: selectModel, cancel: cancelPipeline, CONTENT_GENERATORS: CONTENT_GENERATORS }); } catch(e) {}
 
         // === ACTIVE RECALL ENGINE ===
@@ -6192,6 +6293,9 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             content = (content && content.trim()) ? content : (ext.full && ext.full.trim() ? ext.full : (ext.text||''));
             if (!content || !content.trim()) { toast('Extract content first', 'wa'); return; }
             if (!tryAcquireLock('Study Pack', btn)) return;
+            const controller = new AbortController();
+            let spMounted = false;
+            __pipelineAbort = controller;
 
             try {
 
@@ -6217,17 +6321,18 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 { key: 'memoryTricks', label: 'Memory Tricks', weight: 1 }
             ];
 
-            showStatusPanel('Study Pack');
+            await showStatusPanel('Study Pack', ['Understanding content', 'Building topic map', 'Generating content', 'Finalizing output'].concat(components.map(function(comp) { return comp.label; })));
             // Shared stages run ONCE for all components (no per-component re-analysis).
             updateStatusStep('Understanding content', 'active');
-            var spNorm = normalizeSourceContent(content);
-            var spUnderstood = await understandExtractedContent(spNorm);
+            await new Promise(function(resolve) { setTimeout(resolve, 0); });
+            var spNorm = normalizeSourceContent(content, { signal: controller.signal });
+            var spUnderstood = await understandExtractedContent(spNorm, { signal: controller.signal });
             updateStatusStep('Understanding content', 'done');
             updateStatusStep('Building topic map', 'active');
-            var spTopicMap = await buildTopicMap(spUnderstood);
+            var spTopicMap = await buildTopicMap(spUnderstood, { signal: controller.signal });
             updateStatusStep('Building topic map', 'done');
             var spTypeByKey = { notes:'notes', revisionSheet:'revisionsheet', keyDefs:'keydefinitions', formulaSheet:'formulasheet', datesFacts:'datesfacts', flashcards:'flashcards', mcqs:'quiz', truefalse:'truefalse', fillblank:'fillblank', shortQ:'shortq', longQ:'longq', competencyQ:'competency', assertionReason:'assertionreason', caseStudy:'casestudy', prevYear:'prevyear', commonMistakes:'commonmistakes', expectedQ:'expectedquestions', lastMinute:'lastminute', memoryTricks:'memorytricks' };
-            var spCtx = { source: spUnderstood, topicMap: spTopicMap, config: normalizeGenerationConfig({ depth: 'balanced' }), signal: null };
+            var spCtx = { source: spUnderstood, topicMap: spTopicMap, config: normalizeGenerationConfig({ depth: 'balanced' }), signal: controller.signal };
 
             // Live container: stream every component as it completes.
             if (typeof marked !== 'undefined') marked.setOptions({breaks:true, gfm:true, headerIds:false, mangle:false});
@@ -6239,10 +6344,17 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             spContainer.appendChild(spContent);
             outEl.innerHTML = '';
             outEl.appendChild(spContainer);
-            StreamRenderer.startStreaming(spContainer, spContent);
+            spMounted = true;
+            const spSkeleton = window.KyroGenerationFeedback && typeof window.KyroGenerationFeedback.createGenerationSkeleton === 'function'
+                ? window.KyroGenerationFeedback.createGenerationSkeleton() : null;
+            StreamRenderer.startStreaming(spContainer, spContent, {
+                onFirstPaint: function() { if (spSkeleton && spSkeleton.parentNode) spSkeleton.parentNode.removeChild(spSkeleton); }
+            });
+            if (spSkeleton) spContent.appendChild(spSkeleton);
 
             let fullOutput = '';
             let spDone = 0;
+            updateStatusStep('Generating content', 'active');
             const spByKey = {};
             // Push the longest contiguous prefix of finished components so the live
             // reveal starts immediately instead of waiting for every component.
@@ -6255,6 +6367,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 }
                 if (acc && acc !== fullOutput) {
                     fullOutput = acc;
+                    markStatusStreaming();
                     StreamRenderer.pushText(fullOutput);
                 }
             };
@@ -6267,29 +6380,35 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                         const g = await gen(spCtx);
                         let md = g.markdown || '';
                         try {
-                            const rev = await selfReviewGeneratedContent({ source: spUnderstood, understoodContent: spUnderstood, topicMap: spTopicMap, generatedContent: g, contentType: ctype, config: spCtx.config });
+                            setStatusMessage('Reviewing ' + comp.label + '…');
+                            const rev = await selfReviewGeneratedContent({ source: spUnderstood, understoodContent: spUnderstood, topicMap: spTopicMap, generatedContent: g, contentType: ctype, config: spCtx.config, signal: controller.signal });
                             if (rev.status === 'fail') {
-                                const r2 = await reviseGeneratedContent({ generatedContent: g, review: rev, source: spUnderstood, topicMap: spTopicMap, config: spCtx.config });
+                                setStatusMessage('Fixing issues in ' + comp.label + '…');
+                                const r2 = await reviseGeneratedContent({ generatedContent: g, review: rev, source: spUnderstood, topicMap: spTopicMap, config: spCtx.config, signal: controller.signal });
                                 md = r2.content.markdown || md;
                             }
                         validateGeneratedContent(Object.assign({}, g, { markdown: md }), ctype, spCtx.config);
-                    } catch(ve) { /* non-critical per-component review issue */ }
+                    } catch(ve) { if (controller.signal.aborted) throw ve; /* non-critical per-component review issue */ }
                     spByKey[comp.key] = md;
                     pushSpPrefix();
                     return { comp: comp, markdown: md };
                 } catch(e) {
+                    if (controller.signal.aborted || /Generation stopped/i.test(e && e.message || '')) throw e;
                     toast('Failed: ' + comp.label, 'wa');
                     spByKey[comp.key] = '> ' + comp.label + ' could not be generated.';
                     pushSpPrefix();
                     return { comp: comp, markdown: '> ' + comp.label + ' could not be generated.' };
                 } finally {
+                        updateStatusStep(comp.label, 'done');
                         spDone++;
                         try { spBadge.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3" fill="var(--tx1)"/></svg> Generating Study Pack... (' + spDone + '/' + components.length + ')'; } catch(e) {}
                     }
                 };
             });
             // Controlled concurrency: independent components generate in parallel (max 3).
-            const spResults = await runWithConcurrency(spTasks, 3);
+            const spResults = await runWithConcurrency(spTasks, 3, controller.signal);
+            if (controller.signal.aborted) throw new GenerationError('Generation stopped');
+            updateStatusStep('Generating content', 'done');
             spResults.forEach(function(r) { if (r && r.ok && r.value) spByKey[r.value.comp.key] = r.value.markdown; });
             fullOutput = '';
             for (let i = 0; i < components.length; i++) {
@@ -6299,7 +6418,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 StreamRenderer.pushText(fullOutput);
                 updateStatusStep(comp.label, 'done');
             }
-            updateStatusStep('Creating final output', 'active');
+            updateStatusStep('Finalizing output', 'active');
 
             // Let the live reveal catch up, then final paint of the complete output
             await StreamRenderer.drain(700);
@@ -6328,11 +6447,23 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             hideStatusPanel();
             toast('Study Pack Complete! All ' + components.length + ' components generated.', 'ok');
             } catch(e) {
+                const msg = String((e && e.message) || 'Unknown error');
+                const stopped = controller.signal.aborted || msg === 'Generation stopped';
+                if (stopped) {
+                    try { const partial = StreamRenderer._full || ''; if (partial.trim()) StreamRenderer.stopStreaming(partial); } catch(se) {}
+                }
                 StreamRenderer.destroy();
-                hideStatusPanel();
-                toast('Study Pack error: ' + (e.message || 'Unknown error'), 'er');
+                __pipelineAbort = null;
+                if (stopped) {
+                    hideStatusPanel(true);
+                    if (spMounted) renderStoppedGeneration(outEl);
+                    toast('Generation stopped', 'in', 2000);
+                } else {
+                    failStatusPanel('Study Pack could not be completed: ' + msg);
+                    toast('Study Pack error: ' + msg, 'er');
+                }
             }
-            finally { releaseGenLock(); }
+            finally { __pipelineAbort = null; releaseGenLock(); }
         }
 
         // === COMBINED CONFIG BUILDER ===
@@ -6466,7 +6597,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         var so=$('so'),qo=$('qo'),no=$('no'),sio=$('sio'),zo=$('zo');
         var ss=$('ss'),nt=$('nt'),qi=$('qi');
         var globalAdvToggle=$('globalAdvToggle'),globalAdvContent=$('globalAdvContent'),quizAdvToggle=$('quizAdvToggle'),quizAdvContent=$('quizAdvContent');
-        var statusPanel=null, spTimer=null, spCollapsed=false;
+        var statusPanel=null, spCollapsed=false;
         var allBtn=[sumB,askB,noB,simB,qzB,spBtn].filter(Boolean);
         var allOut=[so,qo,no,sio,zo].filter(Boolean);
         var allAdvBtn=[];
@@ -6494,194 +6625,79 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             });
         }
         /* ===== Floating activity card =====
-           The old panel only ever appended rows — no progress, no way to shrink it, and
-           show-after-hide in the same tick deleted the card it had just created, because the
-           removal timeout looked up the shared variable instead of its own node. This version
-           owns its node, paints a bar from completed steps, follows the live step, collapses
-           from the header, and holds a "Complete" state before it leaves. */
-        var SP_ICON = {
-            idle: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>',
-            pending: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.42" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>',
-            active: '<svg viewBox="0 0 16 16" class="asp" aria-hidden="true"><circle cx="8" cy="8" r="5.2" fill="none" stroke="var(--tx1)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="9 32.7"/></svg>',
-            done: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#047857"/><path d="M4.7 8.3l2.2 2.2 4.4-4.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-        };
-        function spEl(tag, cls, text) {
-            var e = document.createElement(tag);
-            if (cls) e.className = cls;
-            if (text != null) e.textContent = text;
-            return e;
-        }
-        function spClock(ms) {
-            var s = Math.max(0, Math.round(ms / 1000));
-            return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
-        }
-        // Progress is derived from finished steps only. While work is still running the
-        // divider stays one ahead, so the bar never reads 100% before the job is actually done.
-        function spPaint(node) {
-            var st = node && node._sp;
-            if (!st) return;
-            var total = st.total, done = st.done;
-            var denom = st.finished ? Math.max(total, 1) : Math.max(total, done + 1);
-            var p = st.finished ? 1 : (total ? Math.min(1, done / denom) : 0);
-            if (st.finished) {
-                st.count.textContent = total + ' / ' + total + (total === 1 ? ' step' : ' steps');
-            } else {
-                st.count.textContent = total
-                    ? done + ' / ' + denom + (denom === 1 ? ' step' : ' steps')
-                    : 'Starting';
+           The extracted module owns the DOM, timer, cancellation, and monotonic progress.
+           These narrow wrappers keep the existing generation call sites small and make the
+           asynchronous module boundary explicit. The dynamic-import fallback covers a user
+           starting generation before the deferred bridge has loaded and fails safely if the
+           asset is unavailable. */
+        var GEN_STEPS = [
+            'Understanding content', 'Building topic map', 'Generating content',
+            'AI self-review', 'Fixing issues', 'Rechecking fixes', 'Validating output',
+            'Polishing output', 'Final quality review', 'Rendering output',
+            'Finalizing output'
+        ];
+        var generationFeedbackReady = null;
+        function ensureGenerationFeedback() {
+            if (window.KyroGenerationFeedback) return Promise.resolve(window.KyroGenerationFeedback);
+            if (!generationFeedbackReady) {
+                generationFeedbackReady = import('./assets/js/legacy-generation-bridge.js').then(function() {
+                    return window.KyroGenerationFeedback || null;
+                }).catch(function() { return null; });
             }
-            st.pct.textContent = Math.round(p * 100) + '%';
-            st.fill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+            return generationFeedbackReady;
         }
-        function spTeardown() {
-            if (spTimer) { clearInterval(spTimer); spTimer = null; }
-            var old = statusPanel;
-            statusPanel = null;
-            if (old && old.parentNode) old.parentNode.removeChild(old);
-            document.body.classList.remove('sp-open');
-        }
-        function showStatusPanel(title) {
-            spTeardown();
-            var node = spEl('div', 'status-panel');
-            node.setAttribute('role', 'group');
-            node.setAttribute('aria-label', (title || 'Working') + ' progress');
-
-            var hd = spEl('div', 'sp-hd');
-            hd.setAttribute('role', 'button');
-            hd.setAttribute('tabindex', '0');
-            hd.setAttribute('aria-expanded', 'true');
-            hd.setAttribute('aria-label', 'Show or hide progress details');
-
-            var orb = spEl('span', 'sp-orb');
-            orb.innerHTML = '<svg class="sp-spark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4l1.35 4.05 4.05 1.35-4.05 1.35L8 12.2 6.65 8.15 2.6 6.8l4.05-1.35z" fill="#fff" opacity="0.94"/></svg>' +
-                '<svg class="sp-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.4 2.4 5.2-5.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-            var htxt = spEl('span', 'sp-htxt');
-            var ttl = spEl('span', 'sp-title', title || 'Working');
-            var sub = spEl('span', 'sp-sub', 'Starting…');
-            sub.setAttribute('aria-live', 'polite');
-            sub.setAttribute('aria-atomic', 'true');
-            htxt.appendChild(ttl);
-            htxt.appendChild(sub);
-
-            var meta = spEl('span', 'sp-meta');
-            var pct = spEl('span', 'sp-pct', '0%');
-            var chev = spEl('span', 'sp-chev');
-            chev.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 10l4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-            meta.appendChild(pct);
-            meta.appendChild(chev);
-
-            hd.appendChild(orb);
-            hd.appendChild(htxt);
-            hd.appendChild(meta);
-
-            var bar = spEl('div', 'sp-bar');
-            var fill = spEl('span', 'sp-fill');
-            bar.appendChild(fill);
-
-            var list = spEl('div', 'sp-list');
-            list.setAttribute('role', 'list');
-
-            var ft = spEl('div', 'sp-ft');
-            var count = spEl('span', 'sp-count', 'Starting');
-            var time = spEl('span', 'sp-time', '0:00');
-            time.setAttribute('aria-hidden', 'true');
-            ft.appendChild(count);
-            ft.appendChild(time);
-
-            node.appendChild(hd);
-            node.appendChild(bar);
-            node.appendChild(list);
-            node.appendChild(ft);
-
-            node._sp = {
-                rows: {}, total: 0, done: 0, start: Date.now(), finished: false,
-                fill: fill, pct: pct, list: list, sub: sub, count: count, time: time
-            };
-            statusPanel = node;
-            document.body.appendChild(node);
-            document.body.classList.add('sp-open');
-            ttl.title = ttl.textContent;
-            if (spCollapsed) { node.classList.add('min'); hd.setAttribute('aria-expanded', 'false'); }
-
-            var toggle = function() {
-                spCollapsed = node.classList.toggle('min');
-                hd.setAttribute('aria-expanded', spCollapsed ? 'false' : 'true');
-            };
-            hd.addEventListener('click', toggle);
-            hd.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); toggle(); }
-                else if (e.key === 'Escape' && !node.classList.contains('min')) { e.preventDefault(); toggle(); }
+        async function showStatusPanel(title, steps) {
+            if (statusPanel) statusPanel.destroy();
+            var feedback = await ensureGenerationFeedback();
+            if (!feedback || typeof feedback.createProgressController !== 'function') return;
+            var next;
+            next = feedback.createProgressController({
+                title: title || 'Working',
+                steps: Array.isArray(steps) && steps.length ? steps : GEN_STEPS,
+                onCancel: function() { try { cancelPipeline(); } catch (e) {} },
+                onCollapse: function(collapsed) { spCollapsed = !!collapsed; },
+                onDestroy: function() { if (statusPanel === next) statusPanel = null; }
             });
-
-            spTimer = setInterval(function() {
-                if (!node.isConnected) { spTeardown(); return; }
-                time.textContent = spClock(Date.now() - node._sp.start);
-            }, 500);
-
-            // Commit the pre-entrance state before revealing, so the slide-in actually plays.
-            // A layout read is cheaper here than a double-rAF that a background tab may never run,
-            // which would leave the card at opacity:0.
-            void node.offsetHeight;
-            node.classList.add('s');
+            statusPanel = next;
+            if (spCollapsed) next.setCollapsed(true);
         }
         function updateStatusStep(label, state) {
-            var node = statusPanel;
-            if (!node || !node._sp) return;
-            var st = node._sp;
-            label = label == null ? '' : String(label);
-            state = (state === 'done' || state === 'active' || state === 'pending') ? state : 'idle';
-            var row = st.rows[label];
-            if (!row) {
-                row = spEl('div', 'sp-step');
-                row.setAttribute('role', 'listitem');
-                var dot = spEl('span', 'sp-dot');
-                dot.innerHTML = SP_ICON.idle;
-                row.appendChild(dot);
-                row.appendChild(spEl('span', 'sp-step-text', label));
-                row._spDot = dot;
-                row._spIcon = SP_ICON.idle;
-                row._spState = 'idle';
-                st.rows[label] = row;
-                st.list.appendChild(row);
-                st.total++;
-            }
-            if (row._spState !== state) {
-                var icon = SP_ICON[state] || SP_ICON.idle;
-                row.className = 'sp-step ' + state;
-                if (row._spIcon !== icon) { row._spDot.innerHTML = icon; row._spIcon = icon; }
-                if (state === 'done') st.done++;
-                row._spState = state;
-            }
-            if (state === 'active') {
-                st.sub.textContent = label;
-                // Keep the newest step visible without scrolling the page behind the card.
-                var lh = st.list.clientHeight;
-                if (row.offsetTop + row.offsetHeight > st.list.scrollTop + lh) {
-                    st.list.scrollTop = row.offsetTop + row.offsetHeight - lh;
-                }
-            }
-            spPaint(node);
+            if (statusPanel && typeof statusPanel.step === 'function') statusPanel.step(label, state);
+        }
+        function setStatusMessage(message) {
+            if (statusPanel && typeof statusPanel.message === 'function') statusPanel.message(message);
+        }
+        function markStatusStreaming() {
+            if (statusPanel && typeof statusPanel.streaming === 'function') statusPanel.streaming();
+        }
+        function markStatusStopping() {
+            if (statusPanel && typeof statusPanel.stopping === 'function') statusPanel.stopping();
+        }
+        function failStatusPanel(message) {
+            if (statusPanel && typeof statusPanel.fail === 'function') statusPanel.fail(message);
         }
         function hideStatusPanel(immediate) {
-            var node = statusPanel;
-            if (!node || !node._sp) { spTeardown(); return; }
-            var st = node._sp;
-            var complete = st.total > 0 && st.done >= st.total;
-            if (!immediate && complete && !st.finished) {
-                st.finished = true;
-                st.sub.textContent = 'Complete';
-                node.classList.add('done');
-                spPaint(node);
-                statusPanel = null;
-                if (spTimer) { clearInterval(spTimer); spTimer = null; }
-                document.body.classList.remove('sp-open');
-                setTimeout(function() {
-                    if (node.parentNode) node.parentNode.removeChild(node);
-                }, 900);
+            if (!statusPanel) return;
+            if (immediate) statusPanel.destroy();
+            else statusPanel.complete();
+        }
+        function renderStoppedGeneration(outEl) {
+            if (!outEl) return;
+            var badge = outEl.querySelector('.mb');
+            var oc = outEl.querySelector('.oc');
+            var rendered = false;
+            try {
+                if (oc) Array.prototype.forEach.call(oc.children, function(child) {
+                    if (child !== badge && child.textContent.trim()) rendered = true;
+                });
+            } catch(e) {}
+            var skeleton = outEl.querySelector('.generation-skeleton');
+            if (skeleton && skeleton.parentNode) skeleton.parentNode.removeChild(skeleton);
+            if (!rendered) {
+                outEl.innerHTML = '<div class="oc"><p style="color:var(--tx2);padding:0.35rem 0;">Generation stopped.</p></div>';
                 return;
             }
-            spTeardown();
+            if (badge) badge.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="var(--tx2)" stroke-width="1.4"/></svg> Stopped';
         }
         function toast(msg, type, dur) {
             try {
@@ -7692,7 +7708,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             const orderedModels = (typeof getOrderedModels === 'function') ? getOrderedModels() : MODELS;
             for (let attempt = 0; attempt < orderedModels.length; attempt++) {
                 if (opts.signal && opts.signal.aborted) throw new Error('Generation stopped');
-                if (attempt > 0) { toast('Waiting before trying next model...', 'in', 1500); await new Promise(r => setTimeout(r, 1800)); }
+                if (attempt > 0) { toast('Waiting before trying next model...', 'in', 1500); setStatusMessage('Trying another AI model…'); await generationWait(1800, opts.signal); }
                 const model = orderedModels[attempt];
                 window.__streamModelName = model;
                 var modelName = model; try { modelName = model.split('/').pop().split(':')[0]; } catch(e) {}
@@ -8921,11 +8937,12 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         async function runSelfReview(result, container, contentDiv, taskInfo) {
             taskInfo = taskInfo || {};
             var label = taskInfo.label || 'content';
+            var signal = taskInfo.signal || null;
             var out = { text: result, verdict: 'UNKNOWN', issues: [], remaining: [] };
             updateStatusStep('AI self-review', 'active');
             ReviewRenderer.start(container, contentDiv, result, null);
-            var nextFrame = function(){ return new Promise(function(r){ requestAnimationFrame(function(){ r(); }); }); };
-            var waitMs = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+            var nextFrame = function(){ return generationFrame(signal); };
+            var waitMs = function(ms){ return generationWait(ms, signal); };
             var say = function(mode, main, sub){ try { ReviewRenderer._showChip(mode, main, sub); } catch(e){} };
             try {
                 // Stage 1: static checks (sync, cheapest) - UI stays responsive via yields
@@ -8959,7 +8976,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                     '- Keep every correction small and local. Never touch parts that are already correct.\n' +
                     '- If nothing needs fixing, output exactly: []\n' +
                     '- Output ONLY the JSON array. No code fences, no explanation, no other text.\n\n' + taskCtx + 'Text:\n\n' + result;
-                var correctedRaw = await callAPI(reviewPrompt, 'You are a precise verification assistant. Output ONLY valid JSON. Never output anything else.', function() {}, {skipVerify:true});
+                var correctedRaw = await callAPI(reviewPrompt, 'You are a precise verification assistant. Output ONLY valid JSON. Never output anything else.', function() {}, {skipVerify:true, signal:signal});
                 var edits = parseReviewEdits(correctedRaw);
                 var merged = result, applied = 0;
                 if (edits !== null) {
@@ -9005,6 +9022,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 return out;
             } catch(e) {
                 ReviewRenderer.destroy();
+                if (signal && signal.aborted || /Generation stopped/i.test(e && e.message || '')) throw new Error('Generation stopped');
                 var staticErrs = collectStaticIssues(result, taskInfo).filter(function(i){ return i.sev === 'error'; }).length;
                 out.verdict = staticErrs > 0 ? 'FAILED' : 'UNKNOWN';
                 out.remaining = collectStaticIssues(result, taskInfo);
@@ -9344,7 +9362,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         }
 
 
-        async function generateAiTitlePlain(generated, rawContent, noteType) {
+        async function generateAiTitlePlain(generated, rawContent, noteType, signal) {
             try {
                 var api = window.KyroTitleGenerator;
                 if (!api || typeof api.generateAiTitle !== 'function' || typeof callAPI !== 'function') return null;
@@ -9352,9 +9370,10 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                     generated: generated || '',
                     source: rawContent || '',
                     noteType: noteType || '',
-                    callAPI: callAPI
+                    callAPI: callAPI,
+                    signal: signal
                 });
-            } catch (e) { return null; }
+            } catch (e) { if (signal && signal.aborted || /Generation stopped/i.test(e && e.message || '')) throw e; return null; }
         }
 
         function generateFallbackTitlePlain(generated, rawContent, htmlContent) {
@@ -10870,11 +10889,39 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 aiEl.className = 'ai-msg ai-msg-ai';
                 var typing = document.createElement('div');
                 typing.className = 'ai-typing';
-                typing.innerHTML = '<span></span><span></span><span></span>';
+                typing.setAttribute('role', 'status');
+                typing.setAttribute('aria-live', 'polite');
+                typing.setAttribute('aria-atomic', 'true');
+                typing.innerHTML = '<span class="ai-typing-label">Kyro is thinking…</span><span class="ai-typing-dot" aria-hidden="true"></span><span class="ai-typing-dot" aria-hidden="true"></span><span class="ai-typing-dot" aria-hidden="true"></span>';
+                var typingLabel = typing.querySelector('.ai-typing-label');
+                var typingHeartbeat = setTimeout(function() { if (typingLabel && typing.parentNode) typingLabel.textContent = 'Still working on your answer…'; }, 6000);
+                var clearTypingHeartbeat = function() { clearTimeout(typingHeartbeat); };
                 aiEl.appendChild(typing);
                 logEl.appendChild(aiEl);
                 scrollBottom();
                 var sid = ++streamId;
+                var streamStatus = null, lastStreamActivity = Date.now();
+                var streamStallTimer = setInterval(function() {
+                    if (sid !== streamId || !streaming || !aiEl.isConnected) { clearInterval(streamStallTimer); return; }
+                    if (streamStatus || Date.now() - lastStreamActivity < 8000) return;
+                    streamStatus = document.createElement('div');
+                    streamStatus.className = 'ai-stream-status';
+                    streamStatus.setAttribute('role', 'status');
+                    streamStatus.setAttribute('aria-live', 'polite');
+                    streamStatus.textContent = 'Still working on your answer…';
+                    aiEl.insertBefore(streamStatus, aiEl.firstChild);
+                    scrollBottom();
+                }, 1000);
+                var clearStreamStall = function() {
+                    clearInterval(streamStallTimer);
+                    if (streamStatus && streamStatus.parentNode) streamStatus.parentNode.removeChild(streamStatus);
+                    streamStatus = null;
+                };
+                var noteStreamActivity = function() {
+                    lastStreamActivity = Date.now();
+                    if (streamStatus && streamStatus.parentNode) streamStatus.parentNode.removeChild(streamStatus);
+                    streamStatus = null;
+                };
                 streaming = true;
                 lastPartial = '';
                 stoppedContent = '';
@@ -10895,6 +10942,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                     if (sid !== streamId) return;
                     if (!started) {
                         started = true;
+                        clearTypingHeartbeat();
                         if (aiTypingEl === typing) aiTypingEl = null;
                         var oc = document.createElement('div');
                         oc.className = 'oc';
@@ -10905,12 +10953,15 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                             onFirstPaint: function () { try { typing.remove(); } catch (e) {} }
                         });
                     }
+                    noteStreamActivity();
                     renderStream(aiEl, partial);
                 }, { signal: abortCtrl.signal, history: history })
                 .then(function (fullText) {
                     if (sid !== streamId) return;
                     var proceed = function () {
                         if (sid !== streamId) return;
+                        clearTypingHeartbeat();
+                        clearStreamStall();
                         cancelStreamRender();
                         if (aiTypingEl === typing) aiTypingEl = null;
                         try { typing.remove(); } catch(e) {}
@@ -10927,6 +10978,8 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 })
                 .catch(function (err) {
                     if (sid !== streamId) return;
+                    clearTypingHeartbeat();
+                    clearStreamStall();
                     cancelStreamRender();
                     if (aiTypingEl === typing) aiTypingEl = null;
                     try { typing.remove(); } catch(e) {}
@@ -11033,7 +11086,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 stoppedContent = lastPartial;
                 try { if (abortCtrl) abortCtrl.abort(); } catch (e) {}
                 if (aiTypingEl) { aiTypingEl.remove(); aiTypingEl = null; }
-                if (logEl) logEl.querySelectorAll('.ai-caret, .ai-typing').forEach(function (el) { el.remove(); });
+                if (logEl) logEl.querySelectorAll('.ai-caret, .ai-typing, .ai-stream-status').forEach(function (el) { el.remove(); });
                 var c = currentChat;
                 var partial = lastPartial;
                 if (c && partial && partial.trim()) {

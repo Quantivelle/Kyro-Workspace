@@ -138,6 +138,26 @@ test('empty material does not invent a title', async () => {
   assert.equal(await generateAiTitle({ generated: '', source: '', callAPI: async () => 'Four Word Fake Title' }), null);
 });
 
+test('AI title generation forwards cancellation instead of silently falling back', async () => {
+  const { generateAiTitle } = await titleModule;
+  const controller = new AbortController();
+  let receivedSignal;
+  const pending = generateAiTitle({
+    generated: '<h1>Causes of the French Revolution</h1><p>Social inequality led to revolution.</p>',
+    source: 'The French Revolution began in 1789 because of social inequality.',
+    callAPI: (prompt, system, onProgress, opts) => {
+      receivedSignal = opts.signal;
+      return new Promise((resolve, reject) => {
+        opts.signal.addEventListener('abort', () => reject(new Error('Generation stopped')), { once: true });
+      });
+    },
+    signal: controller.signal
+  });
+  assert.equal(receivedSignal, controller.signal);
+  controller.abort();
+  await assert.rejects(pending, /Generation stopped/);
+});
+
 test('legacy bridge exposes only the narrow title API', () => {
   const bridge = fs.readFileSync('assets/js/legacy-title-bridge.js', 'utf8');
   assert.match(bridge, /from '\.\/core\/title-generator\.js'/);

@@ -420,7 +420,7 @@ export function buildTitlePrompt({ generated = '', source = '', noteType = '' } 
     ].filter(Boolean).join('\n');
 }
 
-export async function generateAiTitle({ generated = '', source = '', noteType = '', callAPI } = {}) {
+export async function generateAiTitle({ generated = '', source = '', noteType = '', callAPI, signal } = {}) {
     if (typeof callAPI !== 'function') return null;
     const content = normalizeText(stripHtml(generated) + ' ' + stripHtml(source));
     if (content.length < 10) return null;
@@ -438,9 +438,11 @@ export async function generateAiTitle({ generated = '', source = '', noteType = 
             buildTitlePrompt({ generated, source, noteType }),
             system,
             null,
-            { temperature: 0.1, skipVerify: true }
+            { temperature: 0.1, skipVerify: true, signal }
         ), 3500);
     } catch (error) {
+        if (signal && signal.aborted) throw error;
+        if (/stopped|abort/i.test(String(error && error.message || ''))) throw error;
         return null;
     }
 

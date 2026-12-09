@@ -80,3 +80,74 @@ test('aborting after response headers cancels a stalled stream', async () => {
   await ready; controller.abort();
   await assert.rejects(result, /Generation stopped/);
 });
+
+test('document generation exposes Stop and a first-response skeleton', () => {
+  assert.ok(/legacy-generation-bridge\.js/.test(html), 'generation feedback bridge must be loaded');
+  assert.ok(/createGenerationSkeleton\(\)/.test(html), 'generation needs a first-token skeleton');
+  assert.ok(/onFirstPaint: function\(\)[\s\S]*?firstTokenSkeleton/.test(html), 'skeleton must leave on first real paint');
+  assert.ok(/onCancel: function\(\)[\s\S]*?cancelPipeline\(\)/.test(html), 'progress card Stop must abort the pipeline');
+  assert.ok(/function cancelPipeline\(\) \{ markStatusStopping\(\);/.test(html), 'programmatic cancellation must update the card');
+  assert.ok(/runSelfReview\(correctedResult[\s\S]*?signal: controller\.signal/.test(html), 'final AI review must receive the abort signal');
+  assert.ok(/callAPI\(reviewPrompt[\s\S]*?signal:signal/.test(html), 'final review transport must forward the abort signal');
+  assert.ok(/ai-stream-status/.test(html) && /Date\.now\(\) - lastStreamActivity < 8000/.test(html),
+    'chat needs stalled-stream feedback after the first token');
+  assert.ok(/function renderStoppedGeneration\(outEl\)/.test(html) && /renderStoppedGeneration\(outEl\)/.test(html),
+    'stopping before token one must remove the skeleton instead of leaving a loading-looking output');
+});
+
+test('generation failures do not celebrate completion and retries respect aborts', () => {
+  assert.ok(/failStatusPanel\(friendlyMsg\)/.test(html), 'pipeline errors need a terminal error state');
+  assert.ok(/failStatusPanel\('Study Pack could not be completed:/.test(html), 'Study Pack errors need a terminal error state');
+  assert.ok(/if \(opts\.signal && opts\.signal\.aborted\) throw new Error\('Generation stopped'\);/.test(html),
+    'an aborted retry must not continue');
+  assert.ok(/await generationWait\(900 \* Math\.pow\(2, a\), opts\.signal\)/.test(html),
+    'retry backoff must be cancellable');
+});
+
+test('Study Pack cancellation reaches shared analysis and every component request', () => {
+  const start = html.indexOf('        async function generateStudyPack(');
+  const end = html.indexOf('        // === COMBINED CONFIG BUILDER ===', start);
+  assert.ok(start > 0 && end > start, 'Study Pack section missing');
+  const pack = html.slice(start, end);
+  assert.ok(/const controller = new AbortController\(\)/.test(pack), 'Study Pack needs its own abort controller');
+  assert.ok(/signal: controller\.signal/.test(pack), 'component context must carry the abort signal');
+  assert.ok(/runWithConcurrency\(spTasks, 3, controller\.signal\)/.test(pack), 'workers must stop scheduling after abort');
+  assert.ok(/selfReviewGeneratedContent\([\s\S]*?signal: controller\.signal/.test(pack), 'review requests must be abortable');
+  assert.ok(/reviseGeneratedContent\([\s\S]*?signal: controller\.signal/.test(pack), 'revision requests must be abortable');
+  assert.ok(/throw new GenerationError\('Generation stopped'\)/.test(pack), 'aborted Study Packs must not render as success');
+});
+
+test('title generation participates in pipeline cancellation', () => {
+  assert.ok(/generateContentTitle\(understood, revised, signal\)/.test(html), 'pipeline title request must receive the signal');
+  assert.ok(/\{ temperature: 0\.1, skipVerify: true, signal \}/.test(fs.readFileSync('assets/js/core/title-generator.js', 'utf8')),
+    'pure title generator must forward the signal to callAPI');
+});
+
+test('review frame waits abort promptly even when animation frames are starved', async () => {
+  const controller = new AbortController();
+  const ctx = vm.createContext({
+    AbortController, setTimeout, clearTimeout, Promise,
+    requestAnimationFrame: () => {}
+  });
+  vm.runInContext(section('        function generationFrame(signal)', '        async function callAPIWithRetry'), ctx);
+  const frame = ctx.generationFrame(controller.signal);
+  controller.abort();
+  await assert.rejects(frame, /Generation stopped/);
+});
+
+test('retry backoff aborts promptly instead of leaving Stop unresponsive', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const ctx = vm.createContext({
+    AbortController, setTimeout, clearTimeout, Promise,
+    MAX_API_RETRIES: 2,
+    setStatusMessage: () => {},
+    callAPI: async () => { calls++; throw new Error('network failed'); }
+  });
+  vm.runInContext(section('        function generationWait(ms, signal)', '        const SYSTEM_PROMPTS'), ctx);
+  const result = ctx.callAPIWithRetry('prompt', 'system', null, { signal: controller.signal });
+  await Promise.resolve();
+  controller.abort();
+  await assert.rejects(result, /Generation stopped/);
+  assert.equal(calls, 1, 'an aborted retry must not start another request');
+});
