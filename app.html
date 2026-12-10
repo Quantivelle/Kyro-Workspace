@@ -6,6 +6,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://openrouter.ai; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; media-src 'none'; manifest-src 'self'">
     <script type="module" src="assets/js/legacy-title-bridge.js"></script>
     <script type="module" src="assets/js/legacy-generation-bridge.js"></script>
+    <script type="module" src="assets/js/legacy-extraction-bridge.js"></script>
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <meta http-equiv="X-Frame-Options" content="DENY">
@@ -568,6 +569,7 @@
         html.lite .badge,
         html.lite #toggleBtn.show-mode,
         html.lite .sp-step.active .sp-dot::after,
+        html.lite .sp-activity,
         html.lite .sp-orb::after,
         html.lite .asp,
         html.lite .btn.gen-active::after,
@@ -594,7 +596,13 @@
         html.lite .adv-content,
         html.lite .file-list,
         html.lite .pf,
+        html.lite .sp-fill,
+        html.lite .extraction-progress,
+        html.lite .extraction-progress__fill,
         html.lite .onb-dot { transition: none !important; }
+        html.lite .extraction-progress__orb::after,
+        html.lite .extraction-progress__activity { animation: none !important; }
+        html.lite .extraction-progress__activity { display:none; }
         html.lite .output-area,
         html.lite .extracted-area,
         html.lite .onb-body,
@@ -787,6 +795,10 @@
         .file-remove { color:var(--err); cursor:pointer; padding:0.15rem; border-radius:4px; flex-shrink:0; transition:background-color 0.15s; touch-action:manipulation; }
         .file-remove:hover { background:rgba(248,113,113,0.16); }
         .fc { font-size:var(--fs); color:var(--tx2); white-space:nowrap; }
+        .extraction-inline { display:flex; align-items:center; justify-content:center; gap:0.4rem; width:100%; max-width:520px; margin-top:0.6rem; color:var(--tx2); font-size:0.76rem; line-height:1.4; text-align:center; }
+        .extraction-inline[hidden] { display:none; }
+        .extraction-inline__dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:var(--ac1); box-shadow:0 0 0 3px rgba(255,225,124,0.28); }
+        body.extraction-open .extraction-inline { display:none; }
 
         .tabs { display:flex; border-bottom:1px solid var(--bd); margin-bottom:0.65rem; gap:0; overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none; flex-shrink:0; }
         .tabs::-webkit-scrollbar { display:none; }
@@ -1336,8 +1348,13 @@
         .sp-chev { width:14px; height:14px; flex:0 0 14px; color:var(--tx2); transition:transform 0.3s cubic-bezier(0.2,0.8,0.25,1); }
         .sp-chev svg { width:14px; height:14px; display:block; }
         .status-panel.min .sp-chev { transform:rotate(180deg); }
-        .sp-bar { height:3px; background:rgba(23,30,25,0.07); overflow:hidden; }
-        .sp-fill { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--ac1),#34d399); transform:scaleX(0); transform-origin:left center; transition:transform 0.55s cubic-bezier(0.2,0.8,0.25,1); }
+        .sp-bar { position:relative; height:3px; background:rgba(23,30,25,0.07); overflow:hidden; }
+        .sp-fill { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--ac1),#34d399); transform:scaleX(0); transform-origin:left center; transition:transform 0.28s cubic-bezier(0.2,0.8,0.25,1); }
+        .sp-activity { position:absolute; inset:0 auto 0 0; width:30%; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.72),transparent); transform:translateX(-110%); animation:spActivity 1.7s ease-in-out infinite; pointer-events:none; }
+        .status-panel.done .sp-activity,
+        .status-panel.error .sp-activity,
+        .status-panel.stopping .sp-activity { display:none; }
+        @keyframes spActivity { 0% { transform:translateX(-110%); } 100% { transform:translateX(430%); } }
         .sp-list { position:relative; max-height:min(44vh,288px); overflow-y:auto; overscroll-behavior:contain; padding:0.5rem 0.85rem 0.34rem; }
         .sp-step { position:relative; display:grid; grid-template-columns:16px 1fr; gap:0.55rem; align-items:start; padding:0.26rem 0; }
         .sp-step::before { content:''; position:absolute; left:7.25px; top:calc(0.26rem + 17px); bottom:-0.26rem; width:1.5px; border-radius:1px; background:rgba(23,30,25,0.12); }
@@ -1374,6 +1391,65 @@
         .status-panel.error .sp-pct { color:#b91c1c; }
         @keyframes spPulse { 0% { transform:scale(0.72); opacity:0.55; } 70% { transform:scale(1.45); opacity:0; } 100% { opacity:0; } }
 
+        /* ===== Local PDF extraction progress =====
+           A small, self-contained card for the upload phase, where the inline AI card
+           is hidden. Real page completion drives the percentage; the transform-only
+           activity sweep merely indicates that the current page is still being read. */
+        .extraction-progress {
+            position:fixed; left:1.25rem; bottom:1.25rem; z-index:9998;
+            width:344px; max-width:calc(100vw - 2.5rem);
+            background:#fff; border:1px solid rgba(23,30,25,0.12); border-radius:16px;
+            box-shadow:0 1px 2px rgba(23,30,25,0.05), 0 20px 44px -22px rgba(23,30,25,0.5);
+            overflow:hidden; contain:layout paint;
+            transform:translateY(12px) scale(0.98); opacity:0;
+            transform-origin:bottom left;
+            transition:transform 0.24s cubic-bezier(0.2,0.8,0.25,1), opacity 0.18s ease;
+            pointer-events:auto; -webkit-tap-highlight-color:transparent;
+        }
+        .extraction-progress.s { transform:none; opacity:1; }
+        .extraction-progress__header { display:flex; align-items:center; gap:0.65rem; padding:0.78rem 0.8rem 0.7rem; }
+        .extraction-progress__orb { position:relative; width:30px; height:30px; flex:0 0 30px; border-radius:10px; display:grid; place-items:center; background:linear-gradient(145deg,#212c25,#3d4d43); color:#fff; box-shadow:inset 0 0 0 1px rgba(255,255,255,0.16); }
+        .extraction-progress__orb::after { content:''; position:absolute; inset:-3px; border-radius:12px; border:1.5px solid rgba(23,30,25,0.12); border-top-color:#171e19; animation:spin 0.95s linear infinite; box-sizing:border-box; }
+        .extraction-progress__orb svg { width:16px; height:16px; }
+        .extraction-progress__check { display:none; }
+        .extraction-progress__text { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 auto; }
+        .extraction-progress__title { font-size:0.8rem; font-weight:700; color:var(--tx1); letter-spacing:-0.01em; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .extraction-progress__status { font-size:0.69rem; color:var(--tx2); line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .extraction-progress__percent { flex:0 0 auto; min-width:2.7em; text-align:right; font-size:0.76rem; font-weight:700; color:var(--tx1); font-variant-numeric:tabular-nums; }
+        .extraction-progress__bar { position:relative; height:4px; background:rgba(23,30,25,0.07); overflow:hidden; }
+        .extraction-progress__fill { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--ac1),var(--secondary)); transform:scaleX(0); transform-origin:left center; transition:transform 0.18s ease-out; }
+        .extraction-progress__activity { position:absolute; inset:0 auto 0 0; width:32%; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.72),transparent); transform:translateX(-110%); animation:extractionActivity 1.5s ease-in-out infinite; pointer-events:none; }
+        .extraction-progress:not(.indeterminate) .extraction-progress__activity { opacity:0.38; }
+        .extraction-progress__detail { padding:0.5rem 0.8rem 0.15rem; color:var(--tx2); font-size:0.66rem; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+        .extraction-progress__local { display:flex; align-items:center; gap:0.3rem; padding:0.45rem 0.8rem 0.55rem; color:var(--tx2); font-size:0.61rem; }
+        .extraction-progress__local svg { width:11px; height:11px; flex:0 0 11px; }
+        .extraction-progress.done { border-color:rgba(4,120,87,0.28); }
+        .extraction-progress.done .extraction-progress__orb { background:linear-gradient(145deg,#059669,#047857); }
+        .extraction-progress.done .extraction-progress__orb::after { animation:none; border-color:rgba(4,120,87,0.4); }
+        .extraction-progress.done .extraction-progress__spark { display:none; }
+        .extraction-progress.done .extraction-progress__check { display:block; }
+        .extraction-progress.done .extraction-progress__fill { background:linear-gradient(90deg,#34d399,var(--ok)); }
+        .extraction-progress.done .extraction-progress__percent,
+        .extraction-progress.done .extraction-progress__status { color:var(--ok); }
+        .extraction-progress.done .extraction-progress__activity,
+        .extraction-progress.error .extraction-progress__activity { display:none; }
+        .extraction-progress.error { border-color:rgba(220,38,38,0.26); }
+        .extraction-progress.error .extraction-progress__orb { background:#dc2626; }
+        .extraction-progress.error .extraction-progress__orb::after { animation:none; border-color:rgba(185,28,28,0.45); }
+        .extraction-progress.error .extraction-progress__status,
+        .extraction-progress.error .extraction-progress__percent { color:#b91c1c; }
+        .extraction-progress.error .extraction-progress__status { white-space:normal; }
+        @keyframes extractionActivity { 0% { transform:translateX(-110%); } 100% { transform:translateX(420%); } }
+        @media (max-width:720px) {
+            .extraction-progress { left:0.6rem; right:0.6rem; bottom:0.6rem; width:auto; max-width:none; transform-origin:bottom center; }
+            body.extraction-open .tw { top:0.6rem; bottom:auto; left:0.6rem; right:0.6rem; width:auto; max-width:none; }
+        }
+        @media (prefers-reduced-motion:reduce) {
+            .extraction-progress { transition-duration:0.01s; }
+            .extraction-progress__orb::after, .extraction-progress__activity { animation:none !important; }
+            .extraction-progress__fill { transition:none !important; }
+        }
+
         /* First-response skeleton: static geometry plus one compositor-only sweep.
            It occupies the output area before token one and is removed as soon as real
            content paints, so the page never looks like it has stopped responding. */
@@ -1394,7 +1470,7 @@
         }
         @media (prefers-reduced-motion:reduce) {
             .status-panel { transition-duration:0.01s; }
-            .sp-orb::after, .sp-step.active .sp-dot::after, .asp, .generation-skeleton__line::after { animation:none !important; }
+            .sp-orb::after, .sp-step.active .sp-dot::after, .sp-activity, .asp, .generation-skeleton__line::after { animation:none !important; }
         }
         /* Streaming cursor animation improvements */
         .stream-cursor::after { content:'|'; color:var(--tx1); animation:blink 0.8s step-end infinite; margin-left:2px; font-weight:700; }
@@ -3757,6 +3833,10 @@
                         Clear
                     </button>
                     <span class="fc" id="fc">0 files</span>
+                </div>
+                <div class="extraction-inline" id="extractionInline" role="status" aria-live="polite" aria-atomic="true" hidden>
+                    <span class="extraction-inline__dot" aria-hidden="true"></span>
+                    <span id="extractionInlineText">Starting PDF processing…</span>
                 </div>
 
             </div>
@@ -6598,6 +6678,8 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         var ss=$('ss'),nt=$('nt'),qi=$('qi');
         var globalAdvToggle=$('globalAdvToggle'),globalAdvContent=$('globalAdvContent'),quizAdvToggle=$('quizAdvToggle'),quizAdvContent=$('quizAdvContent');
         var statusPanel=null, spCollapsed=false;
+        var extractionPanel=null, extractionFeedbackReady=null, extractionInlineTimer=null;
+        var extractionInline=$('extractionInline'), extractionInlineText=$('extractionInlineText');
         var allBtn=[sumB,askB,noB,simB,qzB,spBtn].filter(Boolean);
         var allOut=[so,qo,no,sio,zo].filter(Boolean);
         var allAdvBtn=[];
@@ -6647,6 +6729,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             return generationFeedbackReady;
         }
         async function showStatusPanel(title, steps) {
+            if (extractionPanel) extractionPanel.destroy();
             if (statusPanel) statusPanel.destroy();
             var feedback = await ensureGenerationFeedback();
             if (!feedback || typeof feedback.createProgressController !== 'function') return;
@@ -6680,6 +6763,64 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             if (!statusPanel) return;
             if (immediate) statusPanel.destroy();
             else statusPanel.complete();
+        }
+        /* ===== Local PDF extraction feedback =====
+           The upload phase hides the inline AI card, so extraction owns a separate
+           transient card. The dynamic-import fallback mirrors the generation bridge
+           and keeps the feature optional if the asset is unavailable. */
+        function ensureExtractionFeedback() {
+            if (window.KyroExtractionFeedback) return Promise.resolve(window.KyroExtractionFeedback);
+            if (!extractionFeedbackReady) {
+                extractionFeedbackReady = import('./assets/js/legacy-extraction-bridge.js').then(function() {
+                    return window.KyroExtractionFeedback || null;
+                }).catch(function() { return null; });
+            }
+            return extractionFeedbackReady;
+        }
+        async function showExtractionPanel(fileCount) {
+            if (statusPanel) statusPanel.destroy();
+            if (extractionPanel) extractionPanel.destroy();
+            var feedback = await ensureExtractionFeedback();
+            if (!feedback || typeof feedback.createExtractionProgress !== 'function') return;
+            var next;
+            next = feedback.createExtractionProgress({
+                title: fileCount > 1 ? 'Processing ' + fileCount + ' PDFs' : 'Processing PDF',
+                onDestroy: function() { if (extractionPanel === next) extractionPanel = null; }
+            });
+            extractionPanel = next;
+        }
+        function showExtractionInline(message) {
+            if (!extractionInline || !extractionInlineText) return;
+            if (extractionInlineTimer) { clearTimeout(extractionInlineTimer); extractionInlineTimer = null; }
+            extractionInlineText.textContent = String(message || 'Processing PDF…');
+            extractionInline.hidden = false;
+        }
+        function hideExtractionInline(delay) {
+            if (!extractionInline) return;
+            if (extractionInlineTimer) clearTimeout(extractionInlineTimer);
+            extractionInlineTimer = setTimeout(function() {
+                extractionInline.hidden = true;
+                extractionInlineTimer = null;
+            }, delay || 0);
+        }
+        function extractionStage(message, detail) {
+            if (extractionPanel && typeof extractionPanel.stage === 'function') extractionPanel.stage(message, detail);
+            else showExtractionInline(detail ? message + ' ' + detail : message);
+        }
+        function extractionProgress(ratio, detail) {
+            var clamped = Math.max(0, Math.min(0.99, Number(ratio) || 0));
+            if (pf) pf.style.transform = 'scaleX(' + clamped + ')';
+            if (extractionPanel && typeof extractionPanel.progress === 'function') extractionPanel.progress(clamped, detail);
+            else showExtractionInline((detail ? detail + ' · ' : '') + Math.round(clamped * 100) + '%');
+        }
+        function completeExtractionPanel(message) {
+            if (pf) pf.style.transform = 'scaleX(1)';
+            if (extractionPanel && typeof extractionPanel.complete === 'function') extractionPanel.complete(message);
+            else { showExtractionInline(message || 'Extraction complete'); hideExtractionInline(1400); }
+        }
+        function failExtractionPanel(message) {
+            if (extractionPanel && typeof extractionPanel.fail === 'function') extractionPanel.fail(message);
+            else { showExtractionInline(message || 'Extraction could not be completed.'); hideExtractionInline(3600); }
         }
         function renderStoppedGeneration(outEl) {
             if (!outEl) return;
@@ -6729,6 +6870,10 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         }
         function genLockSelects() { return ['ss', 'nt', 'advDepth', 'quizAdvDepth'].map(function(id) { return $(id); }).filter(Boolean); }
         function tryAcquireLock(label, btn) {
+            if (extractingFlag) {
+                toast('Please wait for PDF processing to finish.', 'wa');
+                return false;
+            }
             if (genLocked) {
                 var now = Date.now();
                 if (now - genLockLastToast > 2500) { genLockLastToast = now; toast(GEN_LOCK_MSG, 'wa', 2800); }
@@ -7150,7 +7295,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             });
             if (added > 0) pendingFileScroll = lastIdx;
             render();
-            if (eb) eb.disabled = files.length === 0;
+            if (eb) eb.disabled = extractingFlag || files.length === 0;
             if (added > 0) {
                 ensureUploadCardVisible();
                 toast(added + ' PDF' + (added !== 1 ? 's' : '') + ' added', 'ok', 2400);
@@ -7168,7 +7313,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             else if (activeFile >= files.length) activeFile = Math.max(0, files.length - 1);
             pendingFileScroll = null;
             render();
-            if (eb) eb.disabled = files.length === 0;
+            if (eb) eb.disabled = extractingFlag || files.length === 0;
             if (!files.length) tb.style.display = 'none';
         }
         function render() {
@@ -7383,6 +7528,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
 
         cb.addEventListener('click', async function() {
             if (genLocked) { toast(GEN_LOCK_MSG, 'wa'); return; }
+            if (extractingFlag) { toast('Please wait for PDF processing to finish.', 'wa'); return; }
             files = []; ext = { text:"", html:"", tables:[], powers:[], elements:[], formulas:[], lang:"en", full:"", stats:{p:0,e:0,f:0} }; studyNotes = null; sessionCache = {};
             render(); eb.disabled = true; allBtn.forEach(b => b.disabled = true); allAdvBtn.forEach(b => b.disabled = true);
             if(pw) pw.style.display = 'none'; if(ds) ds.style.display = 'none'; if(extContentEl) extContentEl.style.display = 'none';
@@ -7395,71 +7541,143 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         function dl(t) { return (t.match(/[\u0900-\u097F]/g)||[]).length > (t.match(/[a-zA-Z]/g)||[]).length*0.3 ? 'hi' : 'en'; }
         function showHindiBlockedNotice(){ files=[]; render(); eb.disabled=true; allBtn.forEach(function(b){b.disabled=true}); if(pf) pf.style.transform='scaleX(0)'; var overlay=document.createElement('div'); overlay.className='confirm-overlay'; overlay.innerHTML='<div class="confirm-box" style="max-width:420px;text-align:left"><h3 style="font-size:1rem;color:var(--tx1);margin-bottom:0.5rem;display:flex;align-items:center;gap:0.4rem"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#b45309" stroke-width="1.8"><circle cx="10" cy="10" r="8"/><path d="M10 6v5"/><circle cx="10" cy="14" r="1" fill="#b45309" stroke="none"/></svg> Hindi Content Detected</h3><p style="font-size:0.85rem;color:var(--tx2);line-height:1.6;margin-bottom:1rem">This PDF appears to contain Hindi text. Our AI model currently supports <b style="color:var(--tx1)">English content only</b> and cannot accurately analyse Hindi documents.<br><br>Please upload an English PDF for best results. Hindi support is coming soon!</p><button class="btn btn-sm" id="hindiOk" style="width:100%;justify-content:center">Got it — I’ll try an English PDF</button></div>'; document.body.appendChild(overlay); overlay.querySelector('.confirm-box').classList.add('modal-blur-in'); overlay.querySelector('#hindiOk').addEventListener('click',function(){overlay.remove();}); overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();}); toast('Hindi content not supported — please try an English PDF','wa',4500); }
         eb.addEventListener('click', extract);
-        async function extract() { if (!files.length) { toast('Upload a PDF', 'wa'); return; } extractingFlag = true; eb.disabled=true; if (uc.classList.contains('hidden') || uc.classList.contains('hiding')) expandU(); if (window.DocuMindChat) DocuMindChat.resetAll(); if(pw) pw.style.display = 'block'; if(pf) pf.style.transform = 'scaleX(0)'; ext = { text:"", html:"", tables:[], powers:[], elements:[], formulas:[], lang:"en", full:"", stats:{p:0,e:0,f:0} };
+        async function extract() {
+            if (!files.length) { toast('Upload a PDF', 'wa'); return; }
+            if (extractingFlag) return;
+            if (genLocked) { toast(GEN_LOCK_MSG, 'wa'); return; }
+            // Work from a snapshot: removing or clearing a row in the UI must not mutate
+            // the file list halfway through a run and make the progress arithmetic lie.
+            const jobFiles = files.slice();
+            const fileCount = jobFiles.length;
+            const extractBtnHTML = eb.innerHTML;
+            extractingFlag = true;
+            eb.disabled = true;
+            cb.disabled = true;
+            allBtn.forEach(function(button) { button.disabled = true; });
+            allAdvBtn.forEach(function(button) { button.disabled = true; });
+            eb.textContent = 'Processing…';
+            uc.setAttribute('aria-busy', 'true');
+            showExtractionInline('Starting PDF processing…');
+            if (uc.classList.contains('hidden') || uc.classList.contains('hiding')) expandU();
+            if (window.DocuMindChat) DocuMindChat.resetAll();
+            if (pw) pw.style.display = 'block';
+            if (pf) pf.style.transform = 'scaleX(0)';
+            ext = { text:"", html:"", tables:[], powers:[], elements:[], formulas:[], lang:"en", full:"", stats:{p:0,e:0,f:0} };
+            let extractionSucceeded = false;
             try {
+                await showExtractionPanel(fileCount);
+                if (extractionInline) extractionInline.hidden = true;
+                extractionStage('Starting the local PDF engine…', 'First use can take a moment');
+                // Let the card and button state paint before pdf.js parsing or any
+                // synchronous page analysis starts. The helper has a timer fallback for
+                // background tabs where requestAnimationFrame may be paused.
+                await generationFrame();
                 await ensurePdfJs();
                 if (typeof pdfjsLib === 'undefined') throw new Error('PDF engine failed to load — check your connection and try again');
                 const res = [];
                 let skippedPages = 0;
                 let skippedFiles = 0;
                 let lastFileErr = null;
-                for (let i=0; i<files.length; i++) {
-                    const f = files[i];
+                for (let i = 0; i < fileCount; i++) {
+                    const f = jobFiles[i];
+                    let pdf = null;
                     try {
-                    const data = await f.arrayBuffer();
-                    const pdf = await openPdfDoc(data);
-                    const CHUNK_SIZE = 10;
-                    for (let start = 1; start <= pdf.numPages; start += CHUNK_SIZE) {
-                        const end = Math.min(start + CHUNK_SIZE - 1, pdf.numPages);
-                        const promises = [];
-                        for (let p = start; p <= end; p++) {
-                            // Tolerate individual bad pages — one corrupt page should not abort the whole file
-                            promises.push(
-                                pdf.getPage(p)
-                                    .then(page => page.getTextContent().then(tc => procPage(tc, p)))
-                                    .catch(pageErr => { console.warn('Skipped page ' + p + ' of ' + f.name, pageErr); skippedPages++; return { page:p, lines:[], raw:'' }; })
-                            );
+                        extractionStage('Opening file ' + (i + 1) + ' of ' + fileCount + '…', f.name);
+                        await generationFrame();
+                        const data = await f.arrayBuffer();
+                        extractionStage('Reading file ' + (i + 1) + ' of ' + fileCount + '…', f.name);
+                        await generationFrame();
+                        pdf = await openPdfDoc(data);
+                        const totalPages = pdf.numPages;
+                        // One page at a time keeps memory bounded and gives the UI a real
+                        // update after every completed page. Ten-page Promise.all batches
+                        // used to leave the percentage unchanged for seconds on slow CPUs.
+                        for (let p = 1; p <= totalPages; p++) {
+                            let pageResult;
+                            try {
+                                const page = await pdf.getPage(p);
+                                const textContent = await page.getTextContent();
+                                pageResult = procPage(textContent, p);
+                            } catch (pageErr) {
+                                console.warn('Skipped page ' + p + ' of ' + f.name, pageErr);
+                                skippedPages++;
+                                pageResult = { page:p, lines:[], raw:'' };
+                            }
+                            res.push(pageResult);
+                            const progress = (i + (p / totalPages)) / fileCount;
+                            extractionProgress(progress, 'File ' + (i + 1) + ' of ' + fileCount + ' · Page ' + p + ' of ' + totalPages);
+                            await generationFrame();
                         }
-                        const chunkResults = await Promise.all(promises);
-                        res.push(...chunkResults);
-                        const progress = files.reduce((s, f2, idx) => { if (idx < i) return s + 1; if (idx === i) return s + (end / pdf.numPages); return s; }, 0) / files.length;
-                        if(pf) pf.style.transform = 'scaleX(' + (Math.min(progress * 100, 99) / 100) + ')';
-                        await new Promise(r => setTimeout(r, 0));
-                    }
-                    try { pdf.destroy(); } catch(e) {}
+                        extractionProgress(((i + 1) / fileCount), 'Completed file ' + (i + 1) + ' of ' + fileCount);
                     } catch (fileErr) {
-                        // Tolerate a bad file when others are present — same idea as per-page skips
                         console.warn('Skipped file ' + f.name, fileErr);
                         skippedFiles++;
                         lastFileErr = fileErr;
+                        extractionProgress(((i + 1) / fileCount), 'Skipped file ' + (i + 1) + ' of ' + fileCount);
+                    } finally {
+                        if (pdf) { try { pdf.destroy(); } catch (e) {} }
                     }
                 }
                 if (!res.length && skippedFiles) throw (lastFileErr || new Error('Could not read this PDF'));
+                extractionStage('Organizing extracted text…', 'Cleaning and combining pages');
+                extractionProgress(0.99, 'Finalizing local extraction');
+                await generationFrame();
                 const cleanedRes = cleanExtracted(res);
+                const hasSelectableText = cleanedRes.some(function(result) {
+                    return (result.lines || []).some(function(line) { return String(line.text || '').trim(); });
+                });
+                await generationFrame();
                 merge(cleanedRes);
-                if(ext.lang==='hi'){ showHindiBlockedNotice(); tc.innerHTML='<p style="color:var(--warn);font-weight:600;padding:1rem;text-align:center">Hindi content detected — English PDFs only.<br><span style="font-weight:400;font-size:0.82rem;color:var(--tx2)">Please upload an English document to continue.</span></p>'; fc2.innerHTML='<p style="color:var(--tx2);text-align:center;padding:1rem">Hindi support coming soon. Try an English PDF.</p>'; return; }
-                showExt(); upStats();
-                if(!ext.text || !ext.text.trim()){ toast('No text found in PDF - it may be scanned images', 'wa'); }
-                else {
-                    let okMsg = 'Extracted ' + ext.stats.p + ' powers & ' + ext.stats.e + ' elements';
-                    if (skippedPages > 0) okMsg += ' (' + skippedPages + ' page' + (skippedPages!==1?'s':'') + ' skipped)';
-                    if (skippedFiles > 0) okMsg += ' (' + skippedFiles + ' file' + (skippedFiles!==1?'s':'') + ' skipped)';
-                    toast(okMsg, (skippedPages > 0 || skippedFiles > 0) ? 'wa' : 'ok');
+                if (ext.lang === 'hi') {
+                    failExtractionPanel('Hindi content detected — English PDFs only.');
+                    showHindiBlockedNotice();
+                    tc.innerHTML = '<p style="color:var(--warn);font-weight:600;padding:1rem;text-align:center">Hindi content detected — English PDFs only.<br><span style="font-weight:400;font-size:0.82rem;color:var(--tx2)">Please upload an English document to continue.</span></p>';
+                    fc2.innerHTML = '<p style="color:var(--tx2);text-align:center;padding:1rem">Hindi support coming soon. Try an English PDF.</p>';
+                    return;
                 }
-            } catch(e) {
+                if (!hasSelectableText) {
+                    failExtractionPanel('No selectable text found — this PDF may contain scanned images.');
+                    toast('No text found in PDF - it may be scanned images', 'wa');
+                    return;
+                }
+                extractionStage('Preparing extracted text…', 'Rendering the local result');
+                await generationFrame();
+                showExt();
+                upStats();
+                extractionSucceeded = true;
+                let okMsg = 'Extracted ' + ext.stats.p + ' powers & ' + ext.stats.e + ' elements';
+                if (skippedPages > 0) okMsg += ' (' + skippedPages + ' page' + (skippedPages !== 1 ? 's' : '') + ' skipped)';
+                if (skippedFiles > 0) okMsg += ' (' + skippedFiles + ' file' + (skippedFiles !== 1 ? 's' : '') + ' skipped)';
+                completeExtractionPanel('Extraction complete');
+                toast(okMsg, (skippedPages > 0 || skippedFiles > 0) ? 'wa' : 'ok');
+            } catch (e) {
                 console.error('PDF extraction failed:', e);
-                // Normalize non-Error rejections (strings, null, plain objects) so real reasons surface
-                const err = (e && typeof e === 'object') ? e : { name: '', message: (typeof e === 'string' && e) || 'Unknown error' };
+                const err = (e && typeof e === 'object') ? e : { name:'', message:(typeof e === 'string' && e) || 'Unknown error' };
                 const name = err.name || '';
                 const msg = err.message || '';
-                if (name === 'PasswordException') toast(msg || 'This PDF is password protected. Unlock it and try again.', 'er');
-                else if (name === 'InvalidPDFException' || /invalid pdf|missing pdf|unexpected content|pdf structure/i.test(msg)) toast('This file is not a valid PDF or is corrupted. Please try another file.', 'er');
-                else if (/pdf engine/i.test(msg)) toast(msg, 'er');
-                else if (/worker|could not load|network|unexpected response|fake worker/i.test(msg) && location.protocol === 'file:') toast('Could not start the PDF engine from a file:// page. Open this app via a local server (e.g. npx serve) and try again.', 'er');
-                else if (/worker|could not load|network|unexpected response|fake worker/i.test(msg)) toast('Could not load the PDF worker. Refresh the page and try again.', 'er');
-                else if (!msg && !name) toast('Could not read this PDF (no error details). Try re-exporting it, or open the app via a local server.', 'er');
-                else toast('Extraction error: ' + (msg || name || 'Unknown error'), 'er');
-            } finally { const gotText = !!(ext.text && ext.text.trim()); if(ext.lang!=='hi'){ eb.disabled=false; if(gotText) enableGenButtons(); } if(pf) pf.style.transform = 'scaleX(' + ((ext.lang==='hi' || !gotText) ? 0 : 1) + ')'; extractingFlag=false; if(ext.lang!=='hi' && gotText) setTimeout(function(){ forceHideU(); }, 160); setTimeout(function(){ if(pw) pw.style.display='none'; }, 1100); } }
+                let userMessage;
+                if (name === 'PasswordException') userMessage = msg || 'This PDF is password protected. Unlock it and try again.';
+                else if (name === 'InvalidPDFException' || /invalid pdf|missing pdf|unexpected content|pdf structure/i.test(msg)) userMessage = 'This file is not a valid PDF or is corrupted. Please try another file.';
+                else if (/pdf engine/i.test(msg)) userMessage = msg;
+                else if (/worker|could not load|network|unexpected response|fake worker/i.test(msg) && location.protocol === 'file:') userMessage = 'Could not start the PDF engine from a file:// page. Open this app via a local server (e.g. npx serve) and try again.';
+                else if (/worker|could not load|network|unexpected response|fake worker/i.test(msg)) userMessage = 'Could not load the PDF worker. Refresh the page and try again.';
+                else if (!msg && !name) userMessage = 'Could not read this PDF (no error details). Try re-exporting it, or open the app via a local server.';
+                else userMessage = 'Extraction error: ' + (msg || name || 'Unknown error');
+                failExtractionPanel(userMessage);
+                toast(userMessage, 'er');
+            } finally {
+                extractingFlag = false;
+            allAdvBtn.forEach(function(button) { button.disabled = false; });
+            eb.disabled = !files.length;
+                cb.disabled = !files.length;
+                if (extractionSucceeded && ext.lang !== 'hi') enableGenButtons();
+                if (pf) pf.style.transform = 'scaleX(' + (extractionSucceeded ? 1 : 0) + ')';
+                eb.innerHTML = extractBtnHTML;
+                uc.removeAttribute('aria-busy');
+                if (extractionSucceeded) setTimeout(function() { forceHideU(); }, 160);
+                setTimeout(function() { if (pw) pw.style.display = 'none'; }, 1100);
+            }
+        }
         function cleanExtracted(results) { if (!results || !results.length) return results; const allParagraphs = results.flatMap(r => (r.lines || []).map(l => l.text.trim()).filter(t => t.length > 0)); const freq = {}; allParagraphs.forEach(p => { const short = p.slice(0, Math.min(p.length, 60)); freq[short] = (freq[short] || 0) + 1; }); const threshold = Math.max(3, Math.floor(results.length * 0.7)); const repeatedHeaders = new Set(); Object.entries(freq).forEach(([text, count]) => { if (count >= threshold && text.length < 80) repeatedHeaders.add(text); }); return results.map(r => { const filteredLines = (r.lines || []).filter(l => { const t = l.text.trim(); if (/^\d+$/.test(t)) return false; if (/^(Page|PAGE|page|p\.)\s*\d+(\s*of\s*\d+)?$/i.test(t)) return false; const short = t.slice(0, Math.min(t.length, 60)); if (repeatedHeaders.has(short)) return false; if (t.length < 2) return false; return true; }); const deduped = []; let prev = ''; filteredLines.forEach(l => { if (l.text.trim() !== prev) { deduped.push(l); prev = l.text.trim(); } }); return { ...r, lines: deduped }; }); }
         function procPage(tc, pn) { if (!tc || !tc.items || !tc.items.length) return { page:pn, lines:[], raw:'' }; const items = tc.items.filter(function(it){return it && it.str !== undefined && it.transform;}), lines = []; let cur = { text:'', items:[], y:null, fs:[], hs:[] }; items.sort(function(a,b){ var d = (b.transform[5]||0)-(a.transform[5]||0); return Math.abs(d)>5 ? d : (a.transform[4]||0)-(b.transform[4]||0); }); for (var pi=0; pi<items.length; pi++) { const it = items[pi], y = it.transform[5], fs = Math.abs(it.transform[3]||0); if (cur.y === null) cur.y = y; if (Math.abs(y - cur.y) < 10) { if (cur.items.length) { const l = cur.items[cur.items.length-1]; if ((it.transform[4]||0)-((l.transform[4]||0)+(l.width||0)) > ((it.width||0)||fs*0.5)) cur.text += ' '; } cur.text += it.str||''; cur.items.push({...it, oy:y, ox:it.transform[4], fs}); cur.fs.push(fs); } else { if (cur.text.trim()) lines.push({...cur}); cur = { text:it.str||'', items:[{...it, oy:y, ox:it.transform[4], fs}], y, fs:[fs], hs:[] }; } } if (cur.text.trim()) lines.push(cur); return { page:pn, lines:analyze(lines), raw:analyze(lines).map(function(l){return l.text;}).join('\n') }; }
         function analyze(lines) { return lines.map(function(line, li) { let text='', html=''; const pows=[], elems=[]; var avg = line.fs && line.fs.length ? line.fs.reduce(function(a,b){return a+b;},0)/line.fs.length : 0; let lastB=false, skip=false; for (let i=0; i<(line.items||[]).length; i++) { if (skip) { skip=false; continue; } const it = line.items[i]; if (!it || !it.str) continue; var s = it.str, sup = it.fs < avg*0.8; if (sup && /[\d\u00B2\u00B3\u00B9\u2070\u2074-\u2079]/.test(s) && i>0 && line.items[i-1] && line.items[i-1].str) { let b = line.items[i-1].str; if (text.endsWith(b) && !lastB) { text = text.slice(0,-b.length); html = html.slice(0,-b.length); } const pv = s.replace(/[\u00B2\u00B3\u00B9\u2070\u2074-\u2079]/g, function(c) { return ({'\u00B2':'2','\u00B3':'3','\u00B9':'1','\u2070':'0','\u2074':'4','\u2075':'5','\u2076':'6','\u2077':'7','\u2078':'8','\u2079':'9'})[c]||c; }); pows.push({base:b,exp:pv,orig:b+s,conv:b+'^'+pv}); text += b+'^'+pv; html += '<span class="ph">'+b+'<sup>'+pv+'</sup></span>'; lastB = true; } else if (/\d/.test(s) && i>0 && line.items[i-1] && line.items[i-1].str) { const p = line.items[i-1].str; if (/[A-Z][a-z]?/.test(p.slice(-1))) { if (text.endsWith(p) && !lastB) { text = text.slice(0,-p.length); html = html.slice(0,-p.length); } elems.push({elem:p,num:s,form:p+s}); text += p+'_'+s; html += '<span class="eh">'+p+'<sub>'+s+'</sub></span>'; lastB = true; } else { text += s; html += s; lastB = false; } } else if (s==='^' && i>0 && i<line.items.length-1 && line.items[i-1] && line.items[i+1]) { const b = line.items[i-1].str, e = line.items[i+1].str; if (/[a-zA-Z0-9]/.test(b) && /[\d]/.test(e)) { if (text.endsWith(b) && !lastB) { text = text.slice(0,-b.length); html = html.slice(0,-b.length); } pows.push({base:b,exp:e,orig:b+'^'+e,conv:b+'^'+e,type:'caret'}); text += b+'^'+e; html += '<span class="ph">'+b+'<sup>'+e+'</sup></span>'; skip=true; lastB=true; } else { text += s; html += s; lastB = false; } } else { text += s; html += sup ? '<span class="sp">'+s+'</span>' : s; lastB = false; } } return {text,html,powers:pows,elements:elems,isFormula:/[=^<>±×÷√π∑∏∞≈≠≤≥−·()\[\]{}]/.test(text)||pows.length>0}; }); }

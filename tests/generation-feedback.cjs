@@ -58,6 +58,7 @@ class FakeNode {
     }
     remove() { if (this.parentNode) this.parentNode.removeChild(this); }
     setAttribute(name, value) { this.attributes[name] = String(value); }
+    removeAttribute(name) { delete this.attributes[name]; }
     addEventListener(name, fn) { (this.listeners[name] || (this.listeners[name] = [])).push(fn); }
     click() { (this.listeners.click || []).forEach(fn => fn({})); }
     get offsetHeight() { return this._offsetHeight; }
@@ -109,6 +110,11 @@ test('progress is monotonic, idempotent, and completes with an active row', asyn
     const sub = find(progress.node, node => node.className === 'sp-sub');
 
     assert.equal(text(percent), '0%');
+    const bar = find(progress.node, node => node.className === 'sp-bar');
+    const activity = find(progress.node, node => node.className === 'sp-activity');
+    assert.equal(bar.attributes.role, 'progressbar');
+    assert.equal(bar.attributes['aria-valuenow'], '0');
+    assert.equal(activity.attributes['aria-hidden'], 'true');
     progress.step('Understand', 'active');
     assert.equal(text(percent), '33%');
     assert.match(text(sub), /Reading and understanding|Understand/);
@@ -165,6 +171,7 @@ test('failure is terminal, visible, and cannot be turned into a false success', 
     const percent = find(progress.node, node => node.className === 'sp-pct');
     const sub = find(progress.node, node => node.className === 'sp-sub');
     assert.equal(text(percent), '—');
+    assert.equal(find(progress.node, node => node.className === 'sp-bar').attributes['aria-valuenow'], undefined);
     assert.equal(text(sub), 'Network unavailable');
     assert.ok(progress.node.classList.contains('error'));
     assert.ok(!progress.node.classList.contains('done'));

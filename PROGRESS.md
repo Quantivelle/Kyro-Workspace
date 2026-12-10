@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — generation loading feedback, cancellation, and incremental module extraction (see §7)
+> **Application code changed in this update:** Yes — PDF extraction feedback, per-page progress, and incremental module extraction (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -12,12 +12,13 @@
 
 Kyro-Workspace is a working static web application with local PDF extraction, AI-generated study material, saved notes, settings, onboarding, and a floating AI assistant.
 
-The current implementation is functional but still mostly concentrated in `app.html`; the saved-note title generator and generation-feedback controller are the first concerns extracted into native ES modules with narrow legacy bridges. The next phase is not a rewrite. It is a careful extraction of storage, BYOK, note-taking, and chat behavior into native ES modules while preserving existing features and data.
+The current implementation is functional but still mostly concentrated in `app.html`; the saved-note title generator, generation-feedback controller, and PDF extraction-feedback controller are the first concerns extracted into native ES modules with narrow legacy bridges. The next phase is not a rewrite. It is a careful extraction of storage, BYOK, note-taking, and chat behavior into native ES modules while preserving existing features and data.
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **48 tests passed, 0 failed** (34 previous + 14 generation-feedback/cancellation tests).
-- `git diff --check` is clean.
+- `node --test tests/*.cjs` passes: **57 tests passed, 0 failed** (48 previous + 6 extraction-feedback + 3 extraction regression/performance).
+- `git diff --check` is clean; the extraction module and legacy bridge parse with `node --check`.
+- The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
 - The title tests cover 4–6 word output, heading-based fallbacks, polluted mode labels, boilerplate removal, generic/off-topic rejection, possessive punctuation, AI grounding, prompt rules, empty content, cancellation, the legacy bridge boundary, and storage-level repair of an existing bad title.
 - The earlier 13 smoothness tests remain in place and continue to pin encoding integrity, inline-script parse, no markup rebuild during the page-load text animation, reveal fallbacks, no self-rewriting toggles, no full-viewport backdrop blur, no layout-property transitions on the app shell, lite-mode coverage of the perpetual animations, on-demand PDF loading, init not waiting for deferred scripts, passive scroll/touch listeners, paint-skipped closed panels, and overlay listener cleanup.
@@ -209,6 +210,31 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-09 — PDF extraction feedback is visible and advances per page
+
+Reported symptom: extraction could appear silent or leave the progress percentage frozen for several seconds on ultra-low-end devices.
+
+**Root causes**
+
+- Extraction status lived inside the hidden AI card during upload, so the user saw no processing phase.
+- Ten-page `Promise.all` batches could run for seconds without a percentage update, even when a later page was ready first.
+- Engine loading, file opening, text cleanup, and final rendering had no visible phase of their own.
+- Synchronous cleanup and rendering could block the already-painted progress card from updating.
+
+**What changed**
+
+- Extracted `assets/js/modules/extraction-feedback.js` with a narrow `window.KyroExtractionFeedback` legacy bridge. The module owns its card, heartbeat interval, terminal states, accessible progress values, and teardown without storage or network dependencies.
+- Added an immediate inline upload fallback while the module loads, plus a standalone extraction activity card that is independent of the hidden generation UI.
+- Snapshotted the file list before async work and process files/pages sequentially with bounded memory and a frame yield after each completed page.
+- Added explicit engine-loading, file-opening, page-reading, text-organization, and rendering stages. Progress reflects completed pages and never moves backward; a stage change cannot erase it.
+- Added patient heartbeat messages during long files, explicit success/failure states, and per-page/per-file tolerance so one damaged page does not necessarily discard an otherwise usable PDF.
+- Detect scanned/image-only PDFs from actual cleaned text lines rather than accepting page markers as content.
+- Only successful extraction shows 100%, enables generation, renders extracted content, or hides the upload card. Failed/Hindi/empty results keep retryable controls and leave the visible extraction error intact.
+- Kept extraction and generation activity cards mutually exclusive and blocked generation while PDF processing is active. Clear and individual row removal remain available because extraction reads its own snapshot.
+- Added transform-only extraction activity, spinner, and lite/reduced-motion opt-outs. The generation card now uses the same compositor-only activity approach and exposes ARIA progressbar values.
+
+**Verification:** `node --test tests/*.cjs` → **57 passed, 0 failed**. `git diff --check` clean. Extraction module and legacy bridge parse. Static regressions pin visible pre-work feedback, page-level progress, success-only completion, generation/extraction exclusion, and compositor-only motion. Browser visual/keyboard testing, narrow-viewport checks, and real low-end profiling remain outstanding because this environment has no browser.
 
 ### 2026-12-09 — Generation loading is explicit, cancellable, and low-end safe
 

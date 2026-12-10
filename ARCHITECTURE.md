@@ -38,10 +38,12 @@ The next phase should **extract concerns incrementally** into native ES modules 
 │   └── js/
 │       ├── legacy-title-bridge.js # Narrow classic-script compatibility API
 │       ├── legacy-generation-bridge.js # Generation-feedback compatibility API
+│       ├── legacy-extraction-bridge.js # Extraction-feedback compatibility API
 │       ├── core/
 │       │   └── title-generator.js # Pure 4–6 word saved-note title logic
 │       └── modules/
-│           └── generation-feedback.js # Progress card + first-response skeleton
+│           ├── generation-feedback.js # Progress card + first-response skeleton
+│           └── extraction-feedback.js # Standalone local PDF progress card
 ├── privacy.html               # Privacy policy
 ├── license.html               # License information
 ├── trademarks.html            # Trademark guidelines
@@ -74,11 +76,12 @@ The next phase should **extract concerns incrementally** into native ES modules 
     ├── regression.cjs         # Model pricing, storage fallback, stream abort, generation lifecycle
     ├── title-generator.cjs    # Grounded title output, fallbacks, cancellation, bridge boundary
     ├── generation-feedback.cjs # Progress, Stop, heartbeat, completion/failure behavior
+    ├── extraction-feedback.cjs # Accessible page progress, heartbeat, terminal states, teardown
     └── perf.cjs               # Smoothness invariants: encoding, script parse,
                                # DOM-rebuild safety, no layout transitions, lite mode
 ```
 
-There is currently no root `/src` or `/modules` directory. The small `/assets/js` tree contains the first incremental extractions: the pure saved-note title generator and the dependency-injected generation-feedback controller, each with a narrow legacy bridge. The rest of the application remains in the static `app.html` monolith.
+There is currently no root `/src` or `/modules` directory. The small `/assets/js` tree contains the first incremental extractions: the pure saved-note title generator, the dependency-injected generation-feedback controller, and the dependency-injected extraction-feedback controller, each with a narrow legacy bridge. The rest of the application remains in the static `app.html` monolith.
 
 ## 3. Current runtime architecture
 
@@ -107,7 +110,7 @@ index.html
 
 1. A small inline head script that enables `html.lite` for slow or low-capability devices.
 2. Vendored deferred scripts: DOMPurify, pdf.js, Marked, KaTeX, and KaTeX auto-render.
-3. An external ES-module bridge exposing the pure title generator as `window.KyroTitleGenerator` for the classic script.
+3. External ES-module bridges exposing the pure title generator as `window.KyroTitleGenerator` and the generation/extraction feedback controllers as `window.KyroGenerationFeedback` / `window.KyroExtractionFeedback` for the classic script.
 4. An inline splash-screen script.
 5. An inline consent script exposing `window.KyroConsent`.
 6. An inline storage script exposing `window.DocuMindSave`.
@@ -137,8 +140,8 @@ Rules for new components:
 8. Anything added to `document`/`window` for a transient overlay (keydown, resize, pointer) must be removed on **every** close path, not just Escape — otherwise repeated use degrades the app.
 9. Heavy vendor libraries load on demand, not from a `<head>` tag. Deferred scripts must finish executing before `DOMContentLoaded`, so anything deferred delays first-run initialisation. `pdf.js` is loaded through `ensurePdfJs()`; `init()` runs at parse time and must never depend on a vendored global.
 10. Do not build DOM for a panel that is closed. Render on open; keep counters and labels updated through the cheap path.
-11. A transient card (currently the generation activity card) owns its node. A removal timeout must capture the node it will remove, never look the node up again through a shared variable — otherwise a show that follows a hide deletes the card it just created. Every teardown path also clears its interval and any `body` state flag.
-12. Progress feedback must be derived from real completed work, never from a timer. Predeclare the known stage plan when possible, count each step once, include the active step in the visual bar without calling it complete in the text count, and clamp the displayed value so newly discovered work can never move it backward. Only an explicit successful completion may show 100%; failure and cancellation are terminal non-success states.
+11. A transient card (currently the generation and extraction activity cards) owns its node. A removal timeout must capture the node it will remove, never look the node up again through a shared variable — otherwise a show that follows a hide deletes the card it just created. Every teardown path also clears its interval and any `body` state flag.
+12. Progress feedback must be derived from real completed work, never from a timer. Predeclare the known stage plan when possible, count each step once, include the active step in the visual bar without calling it complete in the text count, and clamp the displayed value so newly discovered work can never move it backward. Only an explicit successful completion may show 100%; failure and cancellation are terminal non-success states. Stage changes cannot erase established progress, and extraction progress must update after every completed page rather than after a batch.
 13. A live region (`aria-live`) goes on the one line that changes per step, not on the card: a ticking elapsed clock inside a live region announces every half second. Long AI calls and stalled streams receive restrained heartbeat messages; active streaming must not rewrite the same live text for every token.
 
 ## 4. Existing core modules and logical sections
@@ -158,6 +161,7 @@ These are **logical modules inside `app.html`**, not separate files.
 | API transport | `callAPI`, `callAPIWithRetry` | Sends direct OpenRouter chat-completion requests, streams SSE responses, handles model fallback, retries, continuation, and aborts. |
 | Stream renderer | `StreamRenderer`; `window.__SM` | Buffers and renders streamed Markdown at a controlled rate. |
 | Generation feedback | `assets/js/modules/generation-feedback.js`; legacy bridge `window.KyroGenerationFeedback` | Owns monotonic progress, stage/heartbeat messages, Stop, completion/failure teardown, and the first-response skeleton without framework or storage dependencies. |
+| PDF extraction feedback | `assets/js/modules/extraction-feedback.js`; legacy bridge `window.KyroExtractionFeedback` | Owns the standalone extraction card, indeterminate/page progress, heartbeat messaging, terminal failure/success, ARIA values, and teardown; the classic script still owns file/page sequencing and PDF parsing. |
 | Self-review renderer | `ReviewRenderer`; `window.__RR` | Displays review/fix/merge progress for generated content. |
 | Saved Notes UI | `renderSavedList`, `openSavedNote`, `loadSavedNotes` | Searches, selects, pins, renames, exports, opens, and deletes saved notes. |
 | Saved-note title generator | `assets/js/core/title-generator.js`; legacy bridge `window.KyroTitleGenerator` | Produces grounded 4–6 word Title Case titles, rejects generic/off-topic AI output, derives heading-based fallbacks, and repairs clearly bad existing titles without changing the storage schema. |

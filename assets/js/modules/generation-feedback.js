@@ -107,6 +107,7 @@ export function createProgressController({
 
     const meta = element(doc, 'span', 'sp-meta');
     const percent = element(doc, 'span', 'sp-pct', '0%');
+    percent.setAttribute('aria-hidden', 'true');
     const chevron = element(doc, 'span', 'sp-chev');
     chevron.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 10l4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     meta.appendChild(percent);
@@ -116,8 +117,16 @@ export function createProgressController({
     header.appendChild(meta);
 
     const bar = element(doc, 'div', 'sp-bar');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', (title || 'Working') + ' progress');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
     const fill = element(doc, 'span', 'sp-fill');
+    fill.setAttribute('aria-hidden', 'true');
+    const activity = element(doc, 'span', 'sp-activity');
+    activity.setAttribute('aria-hidden', 'true');
     bar.appendChild(fill);
+    bar.appendChild(activity);
 
     const list = element(doc, 'div', 'sp-list');
     list.setAttribute('role', 'list');
@@ -190,6 +199,13 @@ export function createProgressController({
             : 'Starting';
         state.percent.textContent = state.failed ? '—' : Math.round(progress * 100) + '%';
         state.fill.style.transform = 'scaleX(' + progress.toFixed(4) + ')';
+        if (state.failed) {
+            bar.removeAttribute('aria-valuenow');
+            bar.setAttribute('aria-valuetext', state.sub.textContent);
+        } else {
+            bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+            bar.setAttribute('aria-valuetext', state.sub.textContent + ' ' + Math.round(progress * 100) + ' percent');
+        }
     }
 
     function renderRow(row, nextState) {

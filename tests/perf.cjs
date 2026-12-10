@@ -107,9 +107,10 @@ test('lite mode disables the perpetual decorative animations', () => {
   assert.ok(start > 0, 'lite-mode performance block is missing');
   const end = html.indexOf('.oc { contain:layout style', start);
   const block = html.slice(start, end);
-  for (const selector of ['.badge', '#toggleBtn.show-mode', '.sp-step.active',
+  for (const selector of ['.badge', '#toggleBtn.show-mode', '.sp-step.active', '.sp-activity',
     '.btn.gen-active::after', '.splash-sheen', '.splash-track i', '.ai-chip-dot', '.skel',
-    '.generation-skeleton__line::after', '.ai-typing-dot']) {
+    '.generation-skeleton__line::after', '.ai-typing-dot', '.extraction-progress__orb::after',
+    '.extraction-progress__activity']) {
     assert.ok(block.includes(selector), 'lite mode must neutralise ' + selector);
   }
   assert.ok(/animation: none !important;/.test(block), 'lite mode must stop animations outright');
@@ -124,8 +125,39 @@ test('generation loading loops animate compositor properties and honour reduced 
     'skeleton sweep must never animate layout properties');
   assert.ok(/\.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
     'reduced motion must stop the skeleton sweep');
-  assert.ok(/\.sp-orb::after, \.sp-step\.active \.sp-dot::after, \.asp, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
+  assert.ok(/\.sp-orb::after, \.sp-step\.active \.sp-dot::after, \.sp-activity, \.asp, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
     'reduced motion must stop every activity-card loop');
+});
+
+test('extraction and side-panel activity loops are compositor-only and motion-safe', () => {
+  for (const name of ['extractionActivity', 'spActivity']) {
+    const keyframes = html.match(new RegExp('@keyframes ' + name + ' \\{([^}]*)\\}'));
+    assert.ok(keyframes, name + ' keyframes are missing');
+    assert.ok(/transform:/.test(keyframes[1]), name + ' must animate transform');
+    assert.ok(!/(?:width|height|top|left|margin|padding|filter|box-shadow):/.test(keyframes[1]),
+      name + ' must never animate layout or paint properties');
+  }
+  assert.ok(/\.extraction-progress__orb::after, \.extraction-progress__activity \{ animation:none !important; \}/.test(html),
+    'reduced motion must stop extraction activity loops');
+  assert.ok(/html\.lite \.extraction-progress__activity \{ display:none; \}/.test(html),
+    'lite mode must remove the extraction sweep from the paint tree');
+  assert.ok(/html\.lite \.sp-fill,/.test(html), 'lite mode must snap side-panel progress instead of transitioning it');
+});
+
+test('PDF extraction paints status before heavy work and advances per page', () => {
+  const start = html.indexOf('        async function extract() {');
+  const end = html.indexOf('        function cleanExtracted(results)', start);
+  assert.ok(start > 0 && end > start, 'extraction function missing');
+  const extract = html.slice(start, end);
+  assert.ok(/await showExtractionPanel\(fileCount\)/.test(extract), 'extraction must mount visible feedback before PDF work');
+  assert.ok(/await generationFrame\(\)/.test(extract), 'extraction must yield a paint before parsing');
+  assert.ok(/const jobFiles = files\.slice\(\)/.test(extract), 'extraction must snapshot files before async work');
+  assert.ok(/for \(let p = 1; p <= totalPages; p\+\+\)/.test(extract), 'pages must be processed individually');
+  assert.ok(/extractionProgress\(progress,/.test(extract), 'each completed page must update real progress');
+  assert.ok(!/CHUNK_SIZE\s*=\s*10/.test(extract), 'ten-page batches must not hide progress on slow devices');
+  assert.ok(/extractionSucceeded = true/.test(extract) && /if \(extractionSucceeded\)/.test(extract),
+    'only a successful extraction may show 100% and collapse the upload card');
+  assert.ok(/hasSelectableText/.test(extract), 'scanned PDFs must be detected from real lines, not page markers');
 });
 
 function cssRuleBody(selector) {
