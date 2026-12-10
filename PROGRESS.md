@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — PDF extraction feedback, per-page progress, and incremental module extraction (see §7)
+> **Application code changed in this update:** Yes — low-end-safe generation activity feedback and incremental module extraction (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -16,7 +16,7 @@ The current implementation is functional but still mostly concentrated in `app.h
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **57 tests passed, 0 failed** (48 previous + 6 extraction-feedback + 3 extraction regression/performance).
+- `node --test tests/*.cjs` passes: **58 tests passed, 0 failed** (57 previous + 1 side-panel low-end activity regression).
 - `git diff --check` is clean; the extraction module and legacy bridge parse with `node --check`.
 - The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
@@ -210,6 +210,27 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-09 — Generation activity stays visible and smooth in lite mode
+
+Reported symptom: on ultra-low-end devices the side-panel card looked stuck because its circular loading treatments stopped moving.
+
+**Root causes**
+
+- `html.lite` disabled the header ring, active-step halo, active SVG arc, and progress-bar sweep together. The card retained its percentage and labels but lost every indication that work was still active.
+- The normal treatment ran several independent loops around tiny elements. That added compositor/paint work without making the current step clearer.
+- Expanding pseudo-element pulses were larger than the information they conveyed and competed with the real progress bar.
+
+**What changed**
+
+- Replaced the header spinner with one restrained satellite orbit around the existing brand badge. It is a static radial dot animated only with `transform: rotate()`, promoted as a tiny compositor layer.
+- Lite mode now keeps that single orbit at a calmer four-second cadence instead of disabling all activity motion. Reduced-motion preferences still stop it and leave a static, visible dot.
+- Replaced the active-step pulse with a static warm focus halo and readable active arc. The active row remains unambiguous even if animations are unsupported or delayed.
+- Removed the extra progress-bar sweep and the independent active SVG spinner. Real step completion remains the only driver of the fill and percentage.
+- Paused the orbit while stopping and replaced it with static terminal dots on completion/failure, so motion never implies new work after the job ends.
+- Added regression coverage that pins the card to exactly one infinite transform loop, keeps it enabled in lite mode, preserves static active/terminal cues, and forbids the old spinner/pulse/sweep treatment from returning.
+
+**Verification:** `node --test tests/*.cjs` → **58 passed, 0 failed**. `git diff --check` clean; the generation module parses. Real-device frame-rate testing and browser visual/keyboard checks remain outstanding because this environment has no browser.
 
 ### 2026-12-09 — PDF extraction feedback is visible and advances per page
 

@@ -107,7 +107,7 @@ test('lite mode disables the perpetual decorative animations', () => {
   assert.ok(start > 0, 'lite-mode performance block is missing');
   const end = html.indexOf('.oc { contain:layout style', start);
   const block = html.slice(start, end);
-  for (const selector of ['.badge', '#toggleBtn.show-mode', '.sp-step.active', '.sp-activity',
+  for (const selector of ['.badge', '#toggleBtn.show-mode',
     '.btn.gen-active::after', '.splash-sheen', '.splash-track i', '.ai-chip-dot', '.skel',
     '.generation-skeleton__line::after', '.ai-typing-dot', '.extraction-progress__orb::after',
     '.extraction-progress__activity']) {
@@ -125,23 +125,51 @@ test('generation loading loops animate compositor properties and honour reduced 
     'skeleton sweep must never animate layout properties');
   assert.ok(/\.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
     'reduced motion must stop the skeleton sweep');
-  assert.ok(/\.sp-orb::after, \.sp-step\.active \.sp-dot::after, \.sp-activity, \.asp, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
+  assert.ok(/\.sp-orb::after, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
     'reduced motion must stop every activity-card loop');
 });
 
-test('extraction and side-panel activity loops are compositor-only and motion-safe', () => {
-  for (const name of ['extractionActivity', 'spActivity']) {
-    const keyframes = html.match(new RegExp('@keyframes ' + name + ' \\{([^}]*)\\}'));
-    assert.ok(keyframes, name + ' keyframes are missing');
-    assert.ok(/transform:/.test(keyframes[1]), name + ' must animate transform');
-    assert.ok(!/(?:width|height|top|left|margin|padding|filter|box-shadow):/.test(keyframes[1]),
-      name + ' must never animate layout or paint properties');
-  }
+test('side-panel activity survives lite mode with one compositor-only orbit', () => {
+  const start = html.indexOf('/* ===== Floating Activity Card (generation status) =====');
+  const end = html.indexOf('/* ===== Local PDF extraction progress =====', start);
+  assert.ok(start > 0 && end > start, 'side-panel styles are missing');
+  const card = html.slice(start, end);
+  assert.equal((card.match(/animation:[^;]*infinite[^;]*;/g) || []).length, 1,
+    'the card must have exactly one looping animation, not competing spinner/pulse/sweep layers');
+  assert.ok(/\.sp-orb::after \{[^}]*radial-gradient\(circle at 50% 0%[^}]*animation:spOrbit/.test(card),
+    'the header needs a visible orbit cue even when animations are disabled');
+  assert.ok(/\.sp-orb::after \{[^}]*will-change:transform/.test(card),
+    'the orbit should be promoted as a transform layer');
+  assert.ok(/\.sp-step\.active \.sp-dot \{ box-shadow:0 0 0 3px rgba\(255,225,124,0\.58\); \}/.test(card),
+    'the active step needs a static focus halo that remains visible without animation');
+  assert.ok(!/spPulse|spActivity|sp-step\.active \.sp-dot::after|animation:spin/.test(card),
+    'the old multi-loop treatment must not return');
+
+  const orbit = card.match(/@keyframes spOrbit \{([^}]*)\}/);
+  assert.ok(orbit && /transform:rotate/.test(orbit[1]), 'the orbit must use a transform keyframe');
+  assert.ok(!/(?:width|height|top|left|margin|padding|filter|box-shadow):/.test(orbit[1]),
+    'the orbit must never animate layout or paint properties');
+  assert.ok(/html\.lite \.sp-orb::after \{ animation-duration:4s; \}/.test(html),
+    'lite mode must keep the lightweight orbit at a calmer speed');
+  assert.ok(!/html\.lite \.sp-orb::after,/.test(html), 'lite mode must not disable the only activity cue');
+  assert.ok(/\.status-panel\.stopping \.sp-orb::after \{ animation-play-state:paused;/.test(card),
+    'stopping must freeze the orbit rather than imply new work');
+  assert.ok(/\.status-panel\.done \.sp-orb::after \{ animation:none;/.test(card) &&
+    /\.status-panel\.error \.sp-orb::after \{ animation:none;/.test(card),
+    'terminal states must stop the orbit');
+  assert.ok(/html\.lite \.sp-fill,/.test(html), 'lite mode must snap side-panel progress instead of transitioning it');
+});
+
+test('extraction activity remains compositor-only and motion-safe', () => {
+  const keyframes = html.match(/@keyframes extractionActivity \{([^}]*)\}/);
+  assert.ok(keyframes, 'extraction activity keyframes are missing');
+  assert.ok(/transform:/.test(keyframes[1]), 'extraction activity must animate transform');
+  assert.ok(!/(?:width|height|top|left|margin|padding|filter|box-shadow):/.test(keyframes[1]),
+    'extraction activity must never animate layout or paint properties');
   assert.ok(/\.extraction-progress__orb::after, \.extraction-progress__activity \{ animation:none !important; \}/.test(html),
     'reduced motion must stop extraction activity loops');
   assert.ok(/html\.lite \.extraction-progress__activity \{ display:none; \}/.test(html),
     'lite mode must remove the extraction sweep from the paint tree');
-  assert.ok(/html\.lite \.sp-fill,/.test(html), 'lite mode must snap side-panel progress instead of transitioning it');
 });
 
 test('PDF extraction paints status before heavy work and advances per page', () => {

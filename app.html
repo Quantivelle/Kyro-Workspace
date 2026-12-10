@@ -568,10 +568,6 @@
            them running. */
         html.lite .badge,
         html.lite #toggleBtn.show-mode,
-        html.lite .sp-step.active .sp-dot::after,
-        html.lite .sp-activity,
-        html.lite .sp-orb::after,
-        html.lite .asp,
         html.lite .btn.gen-active::after,
         html.lite .drop-overlay-icon,
         html.lite .splash-sheen,
@@ -609,6 +605,9 @@
         html.lite .saved-modal-body,
         html.lite .ai-float-body,
         html.lite body { scroll-behavior: auto !important; }
+        /* Keep one tiny, compositor-friendly activity cue on low-end devices. Disabling
+           every loop made the card look stalled; the active-step halo remains static. */
+        html.lite .sp-orb::after { animation-duration:4s; }
         html.lite .toast { transition-duration: 0.01s; }
         html.lite .onb-feat:hover { transform: none; box-shadow: none; }
         html.lite #privacyConsent { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1319,7 +1318,9 @@
            One card, one job: show what the app is doing right now and how far along it is.
            Three states — working, collapsed (slim pill), complete (check + hold). The header
            is the collapse control, so the card never steals a click it does not need.
-           Only transform/opacity animate, and every loop is killed by the html.lite switch. */
+           Exactly one tiny transform loop orbits the header badge. The active step uses a
+           static focus halo, so progress stays legible even when motion is unavailable;
+           lite mode keeps the orbit but drops decorative sweeps and transitions. */
         .status-panel {
             position:fixed; left:1.25rem; bottom:1.25rem; z-index:9998;
             width:344px; max-width:calc(100vw - 2.5rem);
@@ -1337,7 +1338,7 @@
         .sp-hd { display:flex; align-items:center; gap:0.6rem; padding:0.72rem 0.68rem 0.64rem 0.78rem; cursor:pointer; user-select:none; }
         .sp-hd:focus-visible { outline:2px solid var(--tx1); outline-offset:-2px; border-radius:15px; }
         .sp-orb { position:relative; width:26px; height:26px; flex:0 0 26px; border-radius:13px; display:grid; place-items:center; background:linear-gradient(145deg,#212c25,#3d4d43); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.16); }
-        .sp-orb::after { content:''; position:absolute; inset:-3px; border-radius:50%; border:1.5px solid rgba(23,30,25,0.12); border-top-color:#171e19; animation:spin 0.95s linear infinite; }
+        .sp-orb::after { content:''; position:absolute; inset:-3px; border-radius:50%; background:radial-gradient(circle at 50% 0%,var(--tx1) 0 1.75px,transparent 2px); animation:spOrbit 3.2s linear infinite; transform:translateZ(0); will-change:transform; }
         .sp-orb svg { width:13px; height:13px; }
         .sp-orb .sp-check { display:none; }
         .sp-htxt { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 auto; }
@@ -1350,11 +1351,7 @@
         .status-panel.min .sp-chev { transform:rotate(180deg); }
         .sp-bar { position:relative; height:3px; background:rgba(23,30,25,0.07); overflow:hidden; }
         .sp-fill { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--ac1),#34d399); transform:scaleX(0); transform-origin:left center; transition:transform 0.28s cubic-bezier(0.2,0.8,0.25,1); }
-        .sp-activity { position:absolute; inset:0 auto 0 0; width:30%; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.72),transparent); transform:translateX(-110%); animation:spActivity 1.7s ease-in-out infinite; pointer-events:none; }
-        .status-panel.done .sp-activity,
-        .status-panel.error .sp-activity,
-        .status-panel.stopping .sp-activity { display:none; }
-        @keyframes spActivity { 0% { transform:translateX(-110%); } 100% { transform:translateX(430%); } }
+        @keyframes spOrbit { to { transform:rotate(360deg); } }
         .sp-list { position:relative; max-height:min(44vh,288px); overflow-y:auto; overscroll-behavior:contain; padding:0.5rem 0.85rem 0.34rem; }
         .sp-step { position:relative; display:grid; grid-template-columns:16px 1fr; gap:0.55rem; align-items:start; padding:0.26rem 0; }
         .sp-step::before { content:''; position:absolute; left:7.25px; top:calc(0.26rem + 17px); bottom:-0.26rem; width:1.5px; border-radius:1px; background:rgba(23,30,25,0.12); }
@@ -1365,7 +1362,7 @@
         .sp-step-text { font-size:0.72rem; line-height:17px; color:var(--tx2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .sp-step.done .sp-step-text { color:#3f4a44; }
         .sp-step.active .sp-step-text { color:var(--tx1); font-weight:600; }
-        .sp-step.active .sp-dot::after { content:''; position:absolute; inset:-4px; border-radius:50%; border:1.5px solid rgba(23,30,25,0.26); animation:spPulse 1.9s ease-out infinite; }
+        .sp-step.active .sp-dot { box-shadow:0 0 0 3px rgba(255,225,124,0.58); }
         .sp-ft { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.4rem 0.85rem 0.5rem; border-top:1px solid rgba(23,30,25,0.08); font-size:0.64rem; color:var(--tx2); font-variant-numeric:tabular-nums; letter-spacing:0.01em; }
         .sp-ft-meta { display:flex; align-items:center; gap:0.5rem; min-width:0; }
         .sp-time { opacity:0.7; }
@@ -1375,10 +1372,10 @@
         .sp-cancel:focus-visible { outline:2px solid var(--tx1); outline-offset:2px; }
         .sp-cancel[disabled] { cursor:default; opacity:0.5; }
         .status-panel.min .sp-list, .status-panel.min .sp-ft { display:none; }
-        .status-panel.stopping .sp-orb::after { animation-duration:1.8s; }
+        .status-panel.stopping .sp-orb::after { animation-play-state:paused; opacity:0.55; }
         .status-panel.stopping .sp-sub { color:var(--tx2); }
         .status-panel.done .sp-orb { background:linear-gradient(145deg,#059669,#047857); }
-        .status-panel.done .sp-orb::after { animation:none; border-color:rgba(4,120,87,0.4); }
+        .status-panel.done .sp-orb::after { animation:none; background:radial-gradient(circle at 50% 0%,var(--ok) 0 1.75px,transparent 2px); }
         .status-panel.done .sp-spark { display:none; }
         .status-panel.done .sp-check { display:block; }
         .status-panel.done .sp-fill { background:linear-gradient(90deg,#34d399,var(--ok)); }
@@ -1386,10 +1383,9 @@
         .status-panel.done .sp-sub { color:var(--ok); font-weight:600; }
         .status-panel.error { border-color:rgba(220,38,38,0.26); }
         .status-panel.error .sp-orb { background:#dc2626; }
-        .status-panel.error .sp-orb::after { animation:none; }
+        .status-panel.error .sp-orb::after { animation:none; background:radial-gradient(circle at 50% 0%,#fff 0 1.75px,transparent 2px); }
         .status-panel.error .sp-sub { color:#b91c1c; white-space:normal; line-height:1.35; padding-right:0.25rem; }
         .status-panel.error .sp-pct { color:#b91c1c; }
-        @keyframes spPulse { 0% { transform:scale(0.72); opacity:0.55; } 70% { transform:scale(1.45); opacity:0; } 100% { opacity:0; } }
 
         /* ===== Local PDF extraction progress =====
            A small, self-contained card for the upload phase, where the inline AI card
@@ -1470,7 +1466,7 @@
         }
         @media (prefers-reduced-motion:reduce) {
             .status-panel { transition-duration:0.01s; }
-            .sp-orb::after, .sp-step.active .sp-dot::after, .sp-activity, .asp, .generation-skeleton__line::after { animation:none !important; }
+            .sp-orb::after, .generation-skeleton__line::after { animation:none !important; }
         }
         /* Streaming cursor animation improvements */
         .stream-cursor::after { content:'|'; color:var(--tx1); animation:blink 0.8s step-end infinite; margin-left:2px; font-weight:700; }
@@ -1511,7 +1507,6 @@
         .ct th { background:rgba(255,225,124,0.28); }
 
         @keyframes spin { to { transform:rotate(360deg); } }
-        .asp { animation:spin 1s linear infinite; transform-origin:center; }
 
         @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
         .stream-cursor::after { content:'|'; color:var(--tx1); animation:blink 0.8s step-end infinite; margin-left:2px; }
