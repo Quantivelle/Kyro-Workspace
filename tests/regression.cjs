@@ -95,6 +95,25 @@ test('document generation exposes Stop and a first-response skeleton', () => {
     'stopping before token one must remove the skeleton instead of leaving a loading-looking output');
 });
 
+test('PDF extraction has visible, phase-independent feedback and honest terminal states', () => {
+  assert.ok(/legacy-extraction-bridge\.js/.test(html), 'extraction feedback bridge must be loaded');
+  assert.ok(/id="extractionInline"/.test(html) && /id="extractionInlineText"/.test(html),
+    'upload phase needs an immediate inline fallback while the module loads');
+  assert.ok(/await showExtractionPanel\(fileCount\)/.test(html), 'extraction must show its progress card before loading pdf.js');
+  assert.ok(/function ensureExtractionFeedback\(\)/.test(html) && /legacy-extraction-bridge\.js/.test(html),
+    'extraction feedback needs a feature-detected legacy boundary');
+  assert.ok(/completeExtractionPanel\('Extraction complete'\)/.test(html), 'success needs an explicit completion state');
+  assert.ok(/failExtractionPanel\(userMessage\)/.test(html), 'failure must be visible in the extraction card');
+  assert.ok(/if \(extractingFlag\) \{ toast\('Please wait for PDF processing to finish\.'/.test(html),
+    'Clear must not race an active extraction');
+  assert.ok(/if \(extractingFlag\) \{\s+toast\('Please wait for PDF processing to finish\.'/.test(html) && /function tryAcquireLock/.test(html),
+    'generation must not start while extraction is active');
+  assert.ok(/extractionPanel\.destroy\(\)/.test(html) && /statusPanel\.destroy\(\)/.test(html),
+    'generation and extraction cards must not coexist');
+  assert.ok(/const jobFiles = files\.slice\(\)/.test(html) && /files\.splice\(i, 1\)/.test(html),
+    'row removal must remain available without mutating the active extraction snapshot');
+});
+
 test('generation failures do not celebrate completion and retries respect aborts', () => {
   assert.ok(/failStatusPanel\(friendlyMsg\)/.test(html), 'pipeline errors need a terminal error state');
   assert.ok(/failStatusPanel\('Study Pack could not be completed:/.test(html), 'Study Pack errors need a terminal error state');
