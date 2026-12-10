@@ -135,7 +135,7 @@ Rules for new components:
 3. No `backdrop-filter` on full-viewport surfaces; a flat scrim is cheaper and reads the same.
 4. Any entrance animation that starts from `opacity: 0` needs an unconditional reveal fallback so content can never stay invisible when an observer does not fire.
 5. Never reassign `innerHTML` on an element that contains interactive children. Cached references and listeners point at detached nodes afterwards, and the control silently stops working.
-6. Every perpetual animation must be listed in the `html.lite` opt-out block and pinned by `tests/perf.cjs`.
+6. Every decorative perpetual animation must be listed in the `html.lite` opt-out block and pinned by `tests/perf.cjs`. A single essential activity cue may remain only when it is tiny, transform-only, and paired with a static state indicator; the generation card's header orbit is the reviewed exception.
 7. Register `scroll`, `wheel`-free `touchstart`/`touchend`, and `mousewheel` listeners as `{ passive: true }` unless the handler calls `preventDefault()`. A non-passive listener on `window` or `document` disables the compositor's scroll fast-path for the whole app.
 8. Anything added to `document`/`window` for a transient overlay (keydown, resize, pointer) must be removed on **every** close path, not just Escape — otherwise repeated use degrades the app.
 9. Heavy vendor libraries load on demand, not from a `<head>` tag. Deferred scripts must finish executing before `DOMContentLoaded`, so anything deferred delays first-run initialisation. `pdf.js` is loaded through `ensurePdfJs()`; `init()` runs at parse time and must never depend on a vendored global.
@@ -143,6 +143,7 @@ Rules for new components:
 11. A transient card (currently the generation and extraction activity cards) owns its node. A removal timeout must capture the node it will remove, never look the node up again through a shared variable — otherwise a show that follows a hide deletes the card it just created. Every teardown path also clears its interval and any `body` state flag.
 12. Progress feedback must be derived from real completed work, never from a timer. Predeclare the known stage plan when possible, count each step once, include the active step in the visual bar without calling it complete in the text count, and clamp the displayed value so newly discovered work can never move it backward. Only an explicit successful completion may show 100%; failure and cancellation are terminal non-success states. Stage changes cannot erase established progress, and extraction progress must update after every completed page rather than after a batch.
 13. A live region (`aria-live`) goes on the one line that changes per step, not on the card: a ticking elapsed clock inside a live region announces every half second. Long AI calls and stalled streams receive restrained heartbeat messages; active streaming must not rewrite the same live text for every token.
+14. Low-end mode must not turn every progress cue into a static row. Keep one lightweight transform-only activity signal plus a static active/terminal treatment, and remove competing decorative loops rather than the essential feedback itself.
 
 ## 4. Existing core modules and logical sections
 

@@ -111,10 +111,9 @@ test('progress is monotonic, idempotent, and completes with an active row', asyn
 
     assert.equal(text(percent), '0%');
     const bar = find(progress.node, node => node.className === 'sp-bar');
-    const activity = find(progress.node, node => node.className === 'sp-activity');
     assert.equal(bar.attributes.role, 'progressbar');
     assert.equal(bar.attributes['aria-valuenow'], '0');
-    assert.equal(activity.attributes['aria-hidden'], 'true');
+    assert.equal(bar.children.length, 1, 'the progress bar must not add an extra animated sweep layer');
     progress.step('Understand', 'active');
     assert.equal(text(percent), '33%');
     assert.match(text(sub), /Reading and understanding|Understand/);

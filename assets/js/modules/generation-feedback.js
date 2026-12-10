@@ -26,7 +26,7 @@ export const STEP_MESSAGES = Object.freeze({
 const ICONS = Object.freeze({
     idle: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>',
     pending: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.42" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>',
-    active: '<svg viewBox="0 0 16 16" fill="none" class="asp" aria-hidden="true"><circle cx="8" cy="8" r="5.2" stroke="var(--tx1)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="9 32.7"/></svg>',
+    active: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.2" stroke="var(--tx1)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="9 32.7"/></svg>',
     done: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#047857"/><path d="M4.7 8.3l2.2 2.2 4.4-4.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     error: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#dc2626"/><path d="M8 4.5v4.2M8 11.2v.1" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>'
 });
@@ -123,10 +123,7 @@ export function createProgressController({
     bar.setAttribute('aria-valuemax', '100');
     const fill = element(doc, 'span', 'sp-fill');
     fill.setAttribute('aria-hidden', 'true');
-    const activity = element(doc, 'span', 'sp-activity');
-    activity.setAttribute('aria-hidden', 'true');
     bar.appendChild(fill);
-    bar.appendChild(activity);
 
     const list = element(doc, 'div', 'sp-list');
     list.setAttribute('role', 'list');
