@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — low-end-safe generation activity feedback and incremental module extraction (see §7)
+> **Application code changed in this update:** Yes — visible, low-end-safe generation loading-circle feedback (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -16,8 +16,8 @@ The current implementation is functional but still mostly concentrated in `app.h
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **58 tests passed, 0 failed** (57 previous + 1 side-panel low-end activity regression).
-- `git diff --check` is clean; the extraction module and legacy bridge parse with `node --check`.
+- `node --test tests/*.cjs` passes: **58 tests passed, 0 failed**, including visible header/active-step circle motion and lite/reduced-motion/terminal-state regressions.
+- `git diff --check` is clean; `assets/js/modules/generation-feedback.js` passes `node --check`.
 - The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
 - The title tests cover 4–6 word output, heading-based fallbacks, polluted mode labels, boilerplate removal, generic/off-topic rejection, possessive punctuation, AI grounding, prompt rules, empty content, cancellation, the legacy bridge boundary, and storage-level repair of an existing bad title.
@@ -210,6 +210,20 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-09 — Side-panel loading circles visibly move again
+
+Reported symptom: after the earlier lite-mode adjustment, the active step circle still looked static and the small header orbit was easy to miss. Both circles need to read clearly as active without suggesting that the numeric progress is advancing on a timer.
+
+**What changed**
+
+- Replaced the tiny satellite dot with a high-contrast two-tone ring rotating around the header badge, and brought back a full-turn transform animation on the active step's SVG arc.
+- Kept exactly one transform-only loop on each of the two requested circles. Removed the extra active-step pulse; the halo is static, and the real completed-work count continues to drive the percentage and bar.
+- Kept both essential circles moving in lite mode at a calmer 1.5-second cadence. Reduced-motion preferences stop the loops, Stop pauses both, and completion/failure use static terminal states.
+- Scoped the separate Study Pack progress-chip styles under `.sp-progress` so their row pulse cannot leak into the generation status-card steps.
+- Updated performance tests to pin visible header/active-step motion, transform-only keyframes, lite-mode behavior, reduced motion, terminal behavior, and style isolation.
+
+**Verification:** `node --test tests/*.cjs` → **58 passed, 0 failed**; `git diff --check` is clean; `node --check assets/js/modules/generation-feedback.js` passes. Browser visual and real-device low-end profiling remain unavailable.
 
 ### 2026-12-09 — Generation activity stays visible and smooth in lite mode
 
