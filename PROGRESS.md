@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — visible, low-end-safe generation loading-circle feedback (see §7)
+> **Application code changed in this update:** Yes — removed circular loading animations from generation and processing side panels (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -16,7 +16,7 @@ The current implementation is functional but still mostly concentrated in `app.h
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **58 tests passed, 0 failed**, including visible header/active-step circle motion and lite/reduced-motion/terminal-state regressions.
+- `node --test tests/*.cjs` passes: **58 tests passed, 0 failed**, including regressions that keep circular loading animations out of generation and processing side panels.
 - `git diff --check` is clean; `assets/js/modules/generation-feedback.js` passes `node --check`.
 - The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
@@ -211,6 +211,18 @@ The next phase is complete when:
 
 ## 7. Change log
 
+### 2026-12-09 — Remove circular loading animations from side panels
+
+Reported symptom: the generation step, header, and processing-card circle loaders were distracting and could still read as stuck. The user asked to remove circular loading motion from generation, processing, and other side-panel loading states.
+
+**What changed**
+
+- Removed the rotating header ring, active-step arc animation, and PDF-processing orb ring. The active step now uses a static filled marker, while the header and processing icon remain static.
+- Removed the now-unused circle-spinner keyframes and terminal/reduced-motion rules for those rings. Kept actual step/page percentages and progress fills unchanged.
+- Added regressions that forbid circular side-panel spinner rules and verify the active step renders as a static marker.
+
+**Verification:** `node --test tests/*.cjs` → **58 passed, 0 failed**; `git diff --check` and the generation module syntax check pass. Browser visual testing was unavailable.
+
 ### 2026-12-09 — Side-panel loading circles visibly move again
 
 Reported symptom: after the earlier lite-mode adjustment, the active step circle still looked static and the small header orbit was easy to miss. Both circles need to read clearly as active without suggesting that the numeric progress is advancing on a timer.
@@ -332,14 +344,14 @@ Reported symptom: the generation status panel looked outdated and useless.
 **What it is now** (`app.html`, one CSS block + three functions):
 
 - **Placement and shape.** Bottom-left on desktop (`left:1.25rem; bottom:1.25rem`), a 344 px card with a 16 px radius, a layered two-stop shadow, and `contain:layout paint`. On ≤720 px it becomes a bottom sheet spanning the viewport; toasts move to the top edge while it is up (`body.sp-open .tw`) so the two never collide.
-- **Header.** Rounded gradient orb with a brand spark, a caret-driven spinning ring (`@keyframes spin`, the existing one), a bold title, and a live sub-line that names the step actually running. Right side: percentage in tabular figures and a chevron.
+- **Header.** Rounded gradient orb with a static brand spark (no circular loader), a bold title, and a live sub-line that names the step actually running. Right side: percentage in tabular figures and a chevron.
 - **Real progress.** A 3 px track filled by `transform: scaleX()` (never `width`), driven by completed steps. The divider is held one ahead while work is in flight, so the bar cannot read 100% before the job ends; on finish it snaps to 100% and turns green.
-- **Timeline.** Steps render as rows on a 1.5 px rail that fills green behind completed work; states are idle (hollow), pending (faded), active (spinning arc + pulsing halo), done (solid green check). The list scrolls after `min(44vh, 288px)` and follows the newest step — the Study Pack path emits up to 23 rows, which previously grew the pill off-screen.
+- **Timeline.** Steps render as rows on a 1.5 px rail that fills green behind completed work; states are idle (hollow), pending (faded), active (static filled dot + warm focus halo), done (solid green check). The list scrolls after `min(44vh, 288px)` and follows the newest step — the Study Pack path emits up to 23 rows, which previously grew the pill off-screen.
 - **Footer.** `n / m steps` plus an elapsed clock on a 500 ms interval that is cleared on every teardown path.
 - **Interaction.** The header is a `role="button"` with `aria-expanded`; click, Enter/Space, or Escape collapses the card to a ~50 px pill (header + bar) and the choice is remembered for the session. Focus ring is inset so it cannot clip.
 - **Completion hold.** Instead of vanishing on the last step, the card turns green, shows a check, prints `Complete`, and leaves after 900 ms. The removal timeout now captures its own node, so it can never delete a newer card.
 - **Accessibility.** `role="group"` with an accessible name; the step line is the only `aria-live="polite"` region (the ticking clock is `aria-hidden`), so screen readers hear each step change once instead of once per half second.
-- **Performance.** Only `transform`/`opacity` transition. Every loop — orb ring, per-row spinner, halo pulse — is killed by `html.lite` and by `prefers-reduced-motion`. No `backdrop-filter`, no layout-property transition.
+- **Performance.** No circular loader animations in the generation header or timeline rows. The stage labels, static active marker, and truthful progress fill remain visible. No `backdrop-filter`, no layout-property transition.
 
 **Verification:** `node --test tests/*.cjs` → 23 passed, 0 failed. The new functions were additionally executed against a hand-written DOM stub: 28 assertions covering mount, skeleton order, percent/divider arithmetic, idempotent `done`, completion hold and removal, collapse/re-expand/remembered state, teardown on an incomplete run, leaked-timer detection, and no-op hide. Style blocks balanced (39/39, 1085/1085, 48/48); `git diff --check` clean. Still no browser in this environment, so the visual result is reviewed by inspection rather than on screen.
 

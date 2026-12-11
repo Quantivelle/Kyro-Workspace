@@ -116,6 +116,10 @@ test('progress is monotonic, idempotent, and completes with an active row', asyn
     assert.equal(bar.children.length, 1, 'the progress bar must not add an extra animated sweep layer');
     progress.step('Understand', 'active');
     assert.equal(text(percent), '33%');
+    const activeDot = find(progress.node, node => node.className === 'sp-dot');
+    assert.match(activeDot.innerHTML, /<circle cx="8" cy="8" r="3\.2" fill="var\(--tx1\)"\/>/,
+        'the active step uses a static filled marker, not a partial-circle spinner');
+    assert.doesNotMatch(activeDot.innerHTML, /stroke-dasharray|animation|spin/i);
     assert.match(text(sub), /Reading and understanding|Understand/);
     progress.step('Understand', 'done');
     assert.equal(text(percent), '33%');

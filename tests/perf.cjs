@@ -109,8 +109,7 @@ test('lite mode disables the perpetual decorative animations', () => {
   const block = html.slice(start, end);
   for (const selector of ['.badge', '#toggleBtn.show-mode',
     '.btn.gen-active::after', '.splash-sheen', '.splash-track i', '.ai-chip-dot', '.skel',
-    '.generation-skeleton__line::after', '.ai-typing-dot', '.extraction-progress__orb::after',
-    '.extraction-progress__activity']) {
+    '.generation-skeleton__line::after', '.ai-typing-dot', '.extraction-progress__activity']) {
     assert.ok(block.includes(selector), 'lite mode must neutralise ' + selector);
   }
   assert.ok(/animation: none !important;/.test(block), 'lite mode must stop animations outright');
@@ -125,48 +124,37 @@ test('generation loading loops animate compositor properties and honour reduced 
     'skeleton sweep must never animate layout properties');
   assert.ok(/\.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
     'reduced motion must stop the skeleton sweep');
-  assert.ok(/\.sp-orb::after, \.sp-step\.active \.sp-dot svg, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
-    'reduced motion must stop every activity-card loop');
+  assert.ok(/\.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
+    'reduced motion must stop the skeleton sweep; status cards have no circular loader loops');
 });
 
-test('side-panel loading circles stay visibly animated in lite mode without decorative loops', () => {
+test('generation and processing side panels contain no circular loading animations', () => {
   const start = html.indexOf('/* ===== Floating Activity Card (generation status) =====');
-  const end = html.indexOf('/* ===== Local PDF extraction progress =====', start);
-  assert.ok(start > 0 && end > start, 'side-panel styles are missing');
-  const card = html.slice(start, end);
-  assert.equal((card.match(/animation:[^;]*infinite[^;]*;/g) || []).length, 2,
-    'the card should have one small loop per active circle, with no competing pulse/sweep layers');
-  assert.ok(/\.sp-orb::after \{[^}]*border-top-color:#171e19;[^}]*animation:spSpin 1\.1s linear infinite;[^}]*will-change:transform/.test(card),
-    'the header circle needs a high-contrast rotating ring promoted as a transform layer');
-  assert.ok(/\.sp-step\.active \.sp-dot svg \{[^}]*animation:spSpin 1s linear infinite;[^}]*transform-box:fill-box;[^}]*transform-origin:center;[^}]*will-change:transform/.test(card),
-    'the active step arc must rotate around its own center on a compositor layer');
-  assert.ok(/\.sp-step\.active \.sp-dot \{ box-shadow:0 0 0 3px rgba\(255,225,124,0\.58\); \}/.test(card),
-    'the active step needs a static focus halo when motion is unavailable');
-  assert.ok(!/spPulse|spActivity|sp-step\.active \.sp-dot::after/.test(card),
-    'the essential motion must not be obscured by a second pulse/sweep loop');
+  const extractionStart = html.indexOf('/* ===== Local PDF extraction progress =====', start);
+  const skeletonStart = html.indexOf('/* First-response skeleton:', extractionStart);
+  assert.ok(start > 0 && extractionStart > start && skeletonStart > extractionStart,
+    'generation and extraction panel styles are missing');
+  const generationCard = html.slice(start, extractionStart);
+  const extractionCard = html.slice(extractionStart, skeletonStart);
 
-  const spin = card.match(/@keyframes spSpin \{([^\n]*)/);
-  assert.ok(spin && /from \{ transform:rotate\(0deg\); \}/.test(spin[1]) &&
-    /to \{ transform:rotate\(360deg\); \}/.test(spin[1]),
-    'both circles must use a clear full-turn transform animation');
-  assert.ok(!/(?:width|height|top|left|margin|padding|filter|opacity|box-shadow|background):/.test(spin[1]),
-    'the spinner keyframe must never animate layout or paint properties');
-  assert.ok(/html\.lite \.sp-orb::after \{ animation-duration:1\.5s; \}/.test(html) &&
-    /html\.lite \.sp-step\.active \.sp-dot svg \{ animation-duration:1\.5s; \}/.test(html),
-    'lite mode must keep both essential cues at a visible, calmer speed');
-  assert.ok(/html\.lite \.sp-fill,/.test(html),
-    'lite mode must snap side-panel progress instead of transitioning it');
-
-  assert.ok(/\.status-panel\.stopping \.sp-orb::after \{ animation-play-state:paused;/.test(card) &&
-    /\.status-panel\.stopping \.sp-step\.active \.sp-dot svg \{ animation-play-state:paused;/.test(card),
-    'stopping must freeze both circles rather than imply ongoing work');
-  assert.ok(/\.status-panel\.done \.sp-orb::after \{ animation:none;/.test(card) &&
-    /\.status-panel\.error \.sp-orb::after \{ animation:none;/.test(card) &&
-    /\.status-panel\.error \.sp-step\.active \.sp-dot svg \{ animation:none;/.test(card),
-    'completion and failure must stop activity motion');
+  assert.doesNotMatch(generationCard, /\.sp-orb::after\s*\{|\.sp-step\.active\s+\.sp-dot\s+svg\s*\{[^}]*animation/i,
+    'the header and active-step circles must not be animated loaders');
+  assert.doesNotMatch(generationCard, /@keyframes\s+spSpin|animation\s*:[^;]*(?:spSpin|spin)\b/i,
+    'the generation card must not define or reference a circular spin loop');
+  assert.ok(/\.sp-step\.active \.sp-dot \{ box-shadow:0 0 0 3px rgba\(255,225,124,0\.58\); \}/.test(generationCard),
+    'the active step should keep a static focus halo');
   assert.ok(/\.sp-progress \.sp-step\.active \{[^}]*animation:pulseGlow/.test(html) &&
     !/(?:^|\n)\s*\.sp-step\.active\s*\{[^}]*animation:pulseGlow/.test(html),
     'Study Pack chip styles must not leak their row pulse into generation steps');
+  assert.ok(/html\.lite \.sp-fill,/.test(html),
+    'lite mode must snap side-panel progress instead of transitioning it');
+
+  assert.doesNotMatch(extractionCard, /\.extraction-progress__orb::after\s*\{|animation\s*:\s*spin\b/i,
+    'the processing card must not have a rotating ring around its icon');
+  assert.ok(/\.extraction-progress__activity \{[^}]*animation:extractionActivity/.test(extractionCard),
+    'the non-circular processing progress sweep may remain separate from the factual fill');
+  assert.doesNotMatch(html, /@keyframes\s+(?:spSpin|spin)\b|animation\s*:\s*spSpin\b/i,
+    'no circular spinner keyframes should remain for side-panel loading');
 });
 
 test('extraction activity remains compositor-only and motion-safe', () => {
@@ -175,9 +163,9 @@ test('extraction activity remains compositor-only and motion-safe', () => {
   assert.ok(/transform:/.test(keyframes[1]), 'extraction activity must animate transform');
   assert.ok(!/(?:width|height|top|left|margin|padding|filter|box-shadow):/.test(keyframes[1]),
     'extraction activity must never animate layout or paint properties');
-  assert.ok(/\.extraction-progress__orb::after, \.extraction-progress__activity \{ animation:none !important; \}/.test(html),
-    'reduced motion must stop extraction activity loops');
-  assert.ok(/html\.lite \.extraction-progress__activity \{ display:none; \}/.test(html),
+  assert.ok(/\.extraction-progress__activity \{ animation:none !important; \}/.test(html),
+    'reduced motion must stop the remaining non-circular extraction sweep');
+  assert.ok(/html\.lite \.extraction-progress__activity \{ animation: none !important; display:none; \}/.test(html),
     'lite mode must remove the extraction sweep from the paint tree');
 });
 
