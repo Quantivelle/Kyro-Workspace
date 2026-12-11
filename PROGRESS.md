@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — removed circular loading animations from generation and processing side panels (see §7)
+> **Application code changed in this update:** Yes — added a return path from Upload Document to Smart Content Generation (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -16,7 +16,7 @@ The current implementation is functional but still mostly concentrated in `app.h
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **58 tests passed, 0 failed**, including regressions that keep circular loading animations out of generation and processing side panels.
+- `node --test tests/*.cjs` passes: **59 tests passed, 0 failed**, including the Upload-to-Generation return-path regression.
 - `git diff --check` is clean; `assets/js/modules/generation-feedback.js` passes `node --check`.
 - The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
@@ -210,6 +210,18 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-09 — Add a back path from Upload Document
+
+Reported symptom: after opening the upload view from **Smart Content Generation**, there was no visible way to return to generation.
+
+**What changed**
+
+- Added a contextual **Back to Smart Content Generation** button to the upload card. It only appears when upload was opened from the generation view, not on the initial upload screen.
+- Returning preserves the selected files and restores focus to the Upload Document control. The action is unavailable during active PDF extraction.
+- Added a performance regression for the navigation control/state and updated the architecture map.
+
+**Verification:** `node --test tests/*.cjs` → **59 passed, 0 failed**; `git diff --check` is clean and every inline script parses. Browser visual/keyboard testing remains outstanding.
 
 ### 2026-12-09 — Remove circular loading animations from side panels
 

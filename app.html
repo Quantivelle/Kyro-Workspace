@@ -697,6 +697,11 @@
         /* Full-screen upload title */
         .main-content.phase-upload #uploadCard .card-title { font-size:1.8rem; margin-bottom:2rem; gap:0.75rem; }
         .main-content.phase-upload #uploadCard .card-title .isvg { width:36px; height:36px; }
+        .upload-back-btn { display:none; align-self:flex-start; align-items:center; gap:0.45rem; margin:0 0 0.9rem; padding:0.48rem 0.78rem; border:1px solid var(--bd); border-radius:var(--r-full); background:var(--bgc); color:var(--tx2); font-size:0.72rem; font-weight:600; line-height:1.2; white-space:nowrap; cursor:pointer; transition:background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease; }
+        .upload-back-btn:hover { background:var(--bg3); border-color:rgba(23,30,25,0.32); color:var(--tx1); }
+        .upload-back-btn:focus-visible { outline:2px solid var(--tx1); outline-offset:2px; }
+        .upload-back-btn:disabled { opacity:0.55; cursor:not-allowed; }
+        .upload-back-btn svg { width:14px; height:14px; flex:0 0 14px; }
 
         /* Collapse animates box metrics only (height/padding/margin/border) — one layout
            pass per frame on a short 260ms window. `transform` was in this list but is never
@@ -3769,6 +3774,10 @@
         <main aria-label="Main content">
         <div class="main-content phase-upload" id="mainContent" tabindex="-1">
             <div id="uploadCard" class="card upload-card">
+                <button class="upload-back-btn" id="backToGenerationBtn" type="button" style="display:none;" aria-label="Back to Smart Content Generation" title="Return to Smart Content Generation">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5 6 8l4.5 4.5M6 8h7"/></svg>
+                    <span>Back to Smart Content Generation</span>
+                </button>
                 <h2 class="card-title">
                     <svg class="isvg" viewBox="0 0 26 26" aria-hidden="true">
                         <rect x="3" y="1" width="14" height="22" rx="2" fill="#dc2626" opacity="0.7"/>
@@ -6651,7 +6660,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         }
 
         // === DOM REFERENCES ===
-        var uc=$('uploadCard'),mc=$('mainContent'),tb=$('toggleBtn');
+        var uc=$('uploadCard'),mc=$('mainContent'),tb=$('toggleBtn'),backToGenerationBtn=$('backToGenerationBtn');
         var ua=$('uploadArea'),fi=$('fileInput'),fl=$('fileList'),fc=$('fc');
         var flw=$('fileListWrap'),flNav=$('fileNav'),flUp=$('fileNavUp'),flDown=$('fileNavDown'),flCount=$('fileNavCount');
         var eb=$('extractBtn'),cb=$('clearBtn');
@@ -6889,20 +6898,32 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         function escAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
         // === TOGGLE UPLOAD ===
-        var extractingFlag = false, collapseTimer = null;
+        var extractingFlag = false, collapseTimer = null, uploadReturnToGeneration = false;
         function uploadBtnHTML(label) {
             return '<svg width="13" height="13" viewBox="0 0 13 13" style="margin-right:1px"><rect x="1.5" y="0.5" width="10" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><line x1="4.5" y1="4.5" x2="8.5" y2="4.5" stroke="currentColor" stroke-width="1.2"/><line x1="4.5" y1="7.5" x2="7.5" y2="7.5" stroke="currentColor" stroke-width="1.2"/></svg> ' + label;
         }
+        function syncUploadBackButton() {
+            if (!backToGenerationBtn) return;
+            var visible = !!(uploadReturnToGeneration && mc && mc.classList.contains('phase-upload'));
+            backToGenerationBtn.style.display = visible ? 'inline-flex' : 'none';
+            backToGenerationBtn.disabled = visible && extractingFlag;
+            backToGenerationBtn.setAttribute('aria-disabled', backToGenerationBtn.disabled ? 'true' : 'false');
+            backToGenerationBtn.title = backToGenerationBtn.disabled
+                ? 'Wait for PDF processing to finish before returning'
+                : 'Return to Smart Content Generation';
+        }
         function _syncToggleBtn(showing) {
-            if (!tb) return;
-            if (showing) {
-                tb.style.display = 'none';
-                tb.classList.remove('show-mode');
-            } else {
-                tb.style.display = 'inline-flex';
-                tb.innerHTML = uploadBtnHTML('Upload Document');
-                tb.classList.add('show-mode');
+            if (tb) {
+                if (showing) {
+                    tb.style.display = 'none';
+                    tb.classList.remove('show-mode');
+                } else {
+                    tb.style.display = 'inline-flex';
+                    tb.innerHTML = uploadBtnHTML('Upload Document');
+                    tb.classList.add('show-mode');
+                }
             }
+            syncUploadBackButton();
         }
         function enableGenButtons() {
             var btns = [sumB,askB,noB,simB,qzB,spBtn].filter(Boolean);
@@ -6910,11 +6931,22 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             if (typeof allBtn !== 'undefined' && allBtn.length) allBtn.forEach(function(b){ b.disabled=false; b.removeAttribute('disabled'); });
             if (typeof allAdvBtn !== 'undefined' && allAdvBtn.length) allAdvBtn.forEach(function(b){ b.disabled=false; b.removeAttribute('disabled'); });
         }
+        function focusGenerationToggle() {
+            if (!tb) return;
+            try { tb.focus({ preventScroll:true }); } catch (e) { try { tb.focus(); } catch (ignore) {} }
+        }
         function hideUploadCard() {
-            if (!uc || !mc) return;
+            if (!uc || !mc || extractingFlag) return;
+            var restoreFocus = !!(backToGenerationBtn && document.activeElement === backToGenerationBtn);
             clearTimeout(collapseTimer);
-            extractingFlag = false;
-            if (uc.classList.contains('hidden')) { mc.classList.remove('phase-upload'); mc.classList.add('cl'); _syncToggleBtn(false); return; }
+            uploadReturnToGeneration = false;
+            if (uc.classList.contains('hidden')) {
+                mc.classList.remove('phase-upload');
+                mc.classList.add('cl');
+                _syncToggleBtn(false);
+                if (restoreFocus) focusGenerationToggle();
+                return;
+            }
             uc.classList.remove('hidden');
             var h = uc.offsetHeight;
             if (h > 0) { uc.style.height = h + 'px'; uc.style.opacity = '1'; void uc.offsetWidth; }
@@ -6927,7 +6959,9 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 uc.classList.remove('hiding');
                 uc.style.height = '';
                 uc.style.opacity = '';
-                if(mc) { mc.classList.remove('phase-upload'); mc.classList.add('cl'); }
+                mc.classList.remove('phase-upload');
+                mc.classList.add('cl');
+                if (restoreFocus) focusGenerationToggle();
             }
             uc.addEventListener('transitionend', function te(e){ if(e.propertyName==='height' || e.propertyName==='opacity'){ uc.removeEventListener('transitionend',te); finishHide(); }});
             collapseTimer = setTimeout(finishHide, 400);
@@ -6936,6 +6970,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             if (!uc || !mc) return;
             clearTimeout(collapseTimer);
             var wasHidden = uc.classList.contains('hidden');
+            if (mc.classList.contains('cl')) uploadReturnToGeneration = true;
             uc.classList.remove('hiding');
             uc.classList.remove('hidden');
             if(mc) { mc.classList.remove('cl'); mc.classList.add('phase-upload'); }
@@ -7534,6 +7569,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             const fileCount = jobFiles.length;
             const extractBtnHTML = eb.innerHTML;
             extractingFlag = true;
+            syncUploadBackButton();
             eb.disabled = true;
             cb.disabled = true;
             allBtn.forEach(function(button) { button.disabled = true; });
@@ -7650,6 +7686,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 toast(userMessage, 'er');
             } finally {
                 extractingFlag = false;
+                syncUploadBackButton();
             allAdvBtn.forEach(function(button) { button.disabled = false; });
             eb.disabled = !files.length;
                 cb.disabled = !files.length;
@@ -9468,7 +9505,11 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         tb.addEventListener('click', function () {
             if (extractingFlag) return;
             if (uc.classList.contains('hidden') || uc.classList.contains('hiding')) expandU();
-            else { mc.classList.remove('phase-upload'); mc.classList.add('cl'); uc.classList.add('hidden'); uc.classList.remove('hiding'); uc.style.height=''; uc.style.opacity=''; _syncToggleBtn(false); }
+            else collapseU();
+        });
+        if (backToGenerationBtn) backToGenerationBtn.addEventListener('click', function () {
+            if (extractingFlag || !uploadReturnToGeneration) return;
+            hideUploadCard();
         });
 
         // === FULL SCREEN ===

@@ -79,6 +79,37 @@ test('advanced-feature toggles never rewrite their own contents', () => {
   assert.ok(/id="quizAdvToggle"[^>]*aria-expanded="false"/.test(html), 'quiz toggle needs aria-expanded');
 });
 
+test('upload phase can return to Smart Content Generation', () => {
+  const uploadStart = html.indexOf('<div id="uploadCard"');
+  const aiStart = html.indexOf('<div id="aiCard"', uploadStart);
+  const navigationStart = html.indexOf('// === TOGGLE UPLOAD ===');
+  const navigationEnd = html.indexOf('function esc(s)', navigationStart);
+  assert.ok(uploadStart > 0 && aiStart > uploadStart && navigationStart > 0 && navigationEnd > navigationStart,
+    'upload and generation views or their navigation logic are missing');
+  const uploadMarkup = html.slice(uploadStart, aiStart);
+  const navigation = html.slice(navigationStart, navigationEnd);
+  const hideStart = navigation.indexOf('function hideUploadCard()');
+  const showStart = navigation.indexOf('function showUploadCard()', hideStart);
+  const hideLogic = navigation.slice(hideStart, showStart);
+  assert.ok(/id="backToGenerationBtn"[^>]*aria-label="Back to Smart Content Generation"/.test(uploadMarkup) &&
+    /Back to Smart Content Generation/.test(uploadMarkup),
+    'the upload view needs an accessible return button');
+  assert.ok(/function syncUploadBackButton\(\)[\s\S]*?uploadReturnToGeneration[\s\S]*?phase-upload/.test(navigation),
+    'the return button should only appear when upload was opened from generation');
+  assert.ok(/function showUploadCard\(\)[\s\S]*?if \(mc\.classList\.contains\('cl'\)\) uploadReturnToGeneration = true;/.test(navigation),
+    'opening upload from Smart Content Generation must remember the return destination');
+  assert.ok(/function hideUploadCard\(\) \{\s*if \(!uc \|\| !mc \|\| extractingFlag\) return;/.test(navigation) &&
+    /backToGenerationBtn\.disabled = visible && extractingFlag/.test(navigation),
+    'return navigation must not interrupt active PDF extraction');
+  assert.ok(/backToGenerationBtn\.addEventListener\('click',[\s\S]*?hideUploadCard\(\)/.test(html),
+    'the return button must restore the Smart Content Generation view');
+  assert.ok(/function hideUploadCard\(\)[\s\S]*?uploadReturnToGeneration = false/.test(navigation) &&
+    /function finishHide\(\)[\s\S]*?if \(restoreFocus\) focusGenerationToggle\(\)/.test(navigation),
+    'return navigation must reset its context and restore keyboard focus');
+  assert.ok(!/\bfiles\s*=\s*\[\s*\]|\bfiles\.length\s*=\s*0|clearSelectedFiles\s*\(/.test(hideLogic),
+    'switching views must retain the selected document state');
+});
+
 test('no full-viewport backdrop blur', () => {
   const uses = html.match(/backdrop-filter\s*:\s*blur\(/g) || [];
   assert.deepEqual(uses, [],
