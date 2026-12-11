@@ -125,39 +125,48 @@ test('generation loading loops animate compositor properties and honour reduced 
     'skeleton sweep must never animate layout properties');
   assert.ok(/\.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
     'reduced motion must stop the skeleton sweep');
-  assert.ok(/\.sp-orb::after, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
+  assert.ok(/\.sp-orb::after, \.sp-step\.active \.sp-dot svg, \.generation-skeleton__line::after \{ animation:none !important; \}/.test(html),
     'reduced motion must stop every activity-card loop');
 });
 
-test('side-panel activity survives lite mode with one compositor-only orbit', () => {
+test('side-panel loading circles stay visibly animated in lite mode without decorative loops', () => {
   const start = html.indexOf('/* ===== Floating Activity Card (generation status) =====');
   const end = html.indexOf('/* ===== Local PDF extraction progress =====', start);
   assert.ok(start > 0 && end > start, 'side-panel styles are missing');
   const card = html.slice(start, end);
-  assert.equal((card.match(/animation:[^;]*infinite[^;]*;/g) || []).length, 1,
-    'the card must have exactly one looping animation, not competing spinner/pulse/sweep layers');
-  assert.ok(/\.sp-orb::after \{[^}]*radial-gradient\(circle at 50% 0%[^}]*animation:spOrbit/.test(card),
-    'the header needs a visible orbit cue even when animations are disabled');
-  assert.ok(/\.sp-orb::after \{[^}]*will-change:transform/.test(card),
-    'the orbit should be promoted as a transform layer');
+  assert.equal((card.match(/animation:[^;]*infinite[^;]*;/g) || []).length, 2,
+    'the card should have one small loop per active circle, with no competing pulse/sweep layers');
+  assert.ok(/\.sp-orb::after \{[^}]*border-top-color:#171e19;[^}]*animation:spSpin 1\.1s linear infinite;[^}]*will-change:transform/.test(card),
+    'the header circle needs a high-contrast rotating ring promoted as a transform layer');
+  assert.ok(/\.sp-step\.active \.sp-dot svg \{[^}]*animation:spSpin 1s linear infinite;[^}]*transform-box:fill-box;[^}]*transform-origin:center;[^}]*will-change:transform/.test(card),
+    'the active step arc must rotate around its own center on a compositor layer');
   assert.ok(/\.sp-step\.active \.sp-dot \{ box-shadow:0 0 0 3px rgba\(255,225,124,0\.58\); \}/.test(card),
-    'the active step needs a static focus halo that remains visible without animation');
-  assert.ok(!/spPulse|spActivity|sp-step\.active \.sp-dot::after|animation:spin/.test(card),
-    'the old multi-loop treatment must not return');
+    'the active step needs a static focus halo when motion is unavailable');
+  assert.ok(!/spPulse|spActivity|sp-step\.active \.sp-dot::after/.test(card),
+    'the essential motion must not be obscured by a second pulse/sweep loop');
 
-  const orbit = card.match(/@keyframes spOrbit \{([^}]*)\}/);
-  assert.ok(orbit && /transform:rotate/.test(orbit[1]), 'the orbit must use a transform keyframe');
-  assert.ok(!/(?:width|height|top|left|margin|padding|filter|box-shadow):/.test(orbit[1]),
-    'the orbit must never animate layout or paint properties');
-  assert.ok(/html\.lite \.sp-orb::after \{ animation-duration:4s; \}/.test(html),
-    'lite mode must keep the lightweight orbit at a calmer speed');
-  assert.ok(!/html\.lite \.sp-orb::after,/.test(html), 'lite mode must not disable the only activity cue');
-  assert.ok(/\.status-panel\.stopping \.sp-orb::after \{ animation-play-state:paused;/.test(card),
-    'stopping must freeze the orbit rather than imply new work');
+  const spin = card.match(/@keyframes spSpin \{([^\n]*)/);
+  assert.ok(spin && /from \{ transform:rotate\(0deg\); \}/.test(spin[1]) &&
+    /to \{ transform:rotate\(360deg\); \}/.test(spin[1]),
+    'both circles must use a clear full-turn transform animation');
+  assert.ok(!/(?:width|height|top|left|margin|padding|filter|opacity|box-shadow|background):/.test(spin[1]),
+    'the spinner keyframe must never animate layout or paint properties');
+  assert.ok(/html\.lite \.sp-orb::after \{ animation-duration:1\.5s; \}/.test(html) &&
+    /html\.lite \.sp-step\.active \.sp-dot svg \{ animation-duration:1\.5s; \}/.test(html),
+    'lite mode must keep both essential cues at a visible, calmer speed');
+  assert.ok(/html\.lite \.sp-fill,/.test(html),
+    'lite mode must snap side-panel progress instead of transitioning it');
+
+  assert.ok(/\.status-panel\.stopping \.sp-orb::after \{ animation-play-state:paused;/.test(card) &&
+    /\.status-panel\.stopping \.sp-step\.active \.sp-dot svg \{ animation-play-state:paused;/.test(card),
+    'stopping must freeze both circles rather than imply ongoing work');
   assert.ok(/\.status-panel\.done \.sp-orb::after \{ animation:none;/.test(card) &&
-    /\.status-panel\.error \.sp-orb::after \{ animation:none;/.test(card),
-    'terminal states must stop the orbit');
-  assert.ok(/html\.lite \.sp-fill,/.test(html), 'lite mode must snap side-panel progress instead of transitioning it');
+    /\.status-panel\.error \.sp-orb::after \{ animation:none;/.test(card) &&
+    /\.status-panel\.error \.sp-step\.active \.sp-dot svg \{ animation:none;/.test(card),
+    'completion and failure must stop activity motion');
+  assert.ok(/\.sp-progress \.sp-step\.active \{[^}]*animation:pulseGlow/.test(html) &&
+    !/(?:^|\n)\s*\.sp-step\.active\s*\{[^}]*animation:pulseGlow/.test(html),
+    'Study Pack chip styles must not leak their row pulse into generation steps');
 });
 
 test('extraction activity remains compositor-only and motion-safe', () => {
