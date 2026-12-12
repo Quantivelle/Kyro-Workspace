@@ -2,7 +2,7 @@
 
 > Kyro-Workspace is a free, local-first AI study workspace that turns suitable English PDF documents into summaries, study notes, quizzes, flashcards, plain-English explanations and learning paths.
 
-Kyro-Workspace runs entirely in the browser. Users add PDF files, text is extracted locally with pdf.js, and text is normally sent to OpenRouter for generation. The optional BYOK study workspace can send owned document parts, read-only overlap and prompts to the Google Gemini, Groq and OpenRouter providers for which the user configured a key; any configured providers are routed automatically from existing generation options. There are no accounts, application servers or tracking. Study checkpoints persist in IndexedDB; the OpenRouter key is in localStorage and Gemini/Groq keys are tab-memory only.
+Kyro-Workspace runs entirely in the browser. Users add PDF files, text is extracted locally with pdf.js, and text is normally sent to OpenRouter for generation. The optional BYOK study workspace can send owned document parts, read-only overlap and prompts to the Google Gemini, Groq and OpenRouter providers explicitly enabled in Settings. There are no accounts, application servers or tracking. Study checkpoints persist in IndexedDB; the OpenRouter key is in localStorage and Gemini/Groq keys are tab-memory only.
 
 Website: https://quantivelle.github.io/Kyro-Workspace/
 Source: https://github.com/Quantivelle/Kyro-Workspace
@@ -18,7 +18,8 @@ Source: https://github.com/Quantivelle/Kyro-Workspace
 ## Features
 
 - PDF extraction and a multi-file document library
-- Provider-key-based automatic routing from existing generation controls across OpenRouter, Gemini and Groq; up to 17 initial requests, local zero-request merge, checkpoint resume and content reuse
+- Optional multi-provider PDF refinement, max 17 initial requests, local zero-request merge, checkpoint resume and content reuse
+- Optional multi-provider refinement, up to 17 calls, local merge and resumable/reusable study sessions
 - AI summary, Q&A, study notes and plain-English simplification
 - Quiz generation with MCQ, true/false, fill-in-the-blank, case study and HOTS questions
 - Flashcards with active recall, revision and exam-brainstorm modes

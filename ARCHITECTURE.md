@@ -16,7 +16,7 @@ The current product is a small static site with one large application page:
 
 - `index.html` is the public landing page.
 - `app.html` is the browser application and currently contains nearly all application HTML, CSS, and JavaScript.
-- Browser storage holds notes, chats, settings, consent state, and BYOK credentials. The provider-aware study pipeline stores resumable extracted text, parts, metadata and outputs in a separate IndexedDB database.
+- Browser storage holds notes, chats, settings, consent state, and BYOK credentials. The optional study workspace also stores resumable extracted text, parts, metadata and outputs in a separate IndexedDB database.
 - PDF parsing, SHA-256 document matching, study planning, validation and deterministic assembly run locally with pdf.js and native ES modules.
 - Legacy AI generation uses OpenRouter. The explicit opt-in study workflow can route preassigned requests directly to Google Gemini, Groq and OpenRouter; it is bounded to 10/5/2 initial parts (17 total).
 - Third-party browser libraries and fonts are vendored in the repository rather than loaded from runtime CDNs.

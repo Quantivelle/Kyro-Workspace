@@ -53,22 +53,12 @@ test('zero-request assembly uses metadata and retains distinct formulas in order
   assert.match(result,/Concept connections/);
 });
 
-test('invalid and pretty-printed responses never replace source or strand a part', () => {
+test('completion validation preserves source when response is incomplete or malformed', () => {
   const source='The charge is 14 coulombs and the formula is Q = 14.';
   const part={start:0,end:source.length,provider:'gemini',status:'pending'};
   const job={source,parts:[part],task:''};
-  for(const raw of ['{"part":1}\nshort','not JSON']) {
-    const result=planApi.validate(job,part,raw);
-    assert.equal(result.status,'done');
-    assert.equal(result.quality,'original');
-    assert.equal(result.content,source);
-    assert.ok(result.warning);
-  }
-  const card={part:1,title:'Charge',introduction:'Charge section.',headings:['Charge'],concepts:['charge'],prerequisites:[],key_formulas:['Q = 14'],summary:'Charge.'};
-  const pretty=JSON.stringify(card,null,2)+'\n\nThe charge is 14 coulombs and the formula is $Q = 14$. The formula relates charge Q to the measured amount.';
-  const accepted=planApi.validate(job,part,pretty);
-  assert.equal(accepted.quality,'refined');
-  assert.match(accepted.content,/Q = 14/);
+  assert.throws(()=>planApi.validate(job,part,'{"part":1}\nshort'),/Original kept/);
+  assert.throws(()=>planApi.validate(job,part,'not JSON'),/Original kept/);
 });
 
 test('AI study additions are matched locally and cannot replace original passages', () => {

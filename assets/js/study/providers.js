@@ -1,5 +1,4 @@
 import {estimate, StudyError} from './plan.js';
-import {getModelSpec} from './catalog.js';
 
 // Application ceilings, not advertised account limits. The free router's selected
 // upstream is variable, so use a smaller envelope than the named models.
@@ -45,7 +44,6 @@ export function createQuota(storage, now=Date.now) {
         try { storage.setItem(key(id),JSON.stringify(data)); } catch { /* tab-only tracking */ }
     }
     function profile(id, limits={}) {
-        const spec=getModelSpec(id,limits.model);
         const data=read(id),{events,until}=data;
         const recent=events.filter(e=>e.time>now()-minute);
         const sum=arr=>arr.reduce((a,b)=>a+b.tokens,0);
@@ -53,7 +51,7 @@ export function createQuota(storage, now=Date.now) {
         const laterEvents=events.slice(data.headerEventCount);
         const headerRequests=headerFresh&&Number.isFinite(data.headerRequests)?Math.max(0,data.headerRequests-laterEvents.length):Infinity;
         const headerTokens=headerFresh&&Number.isFinite(data.headerTokens)?Math.max(0,data.headerTokens-sum(laterEvents)):Infinity;
-        return {...models[id],...spec,id,...limits,model:spec?.id||models[id].model,until,recent,used:events.length,tokens:sum(events),
+        return {...models[id],id,...limits,until,recent,used:events.length,tokens:sum(events),
             remaining:(limits.rpd||Infinity)-events.length,dailyTokens:(limits.tpd||Infinity)-sum(events),
             headerRequestsRemaining:headerRequests,headerTokensRemaining:headerTokens,headerResetAt:headerFresh?data.headerResetAt:0};
     }
@@ -113,9 +111,9 @@ export async function send(id,key,request,signal,quota,transport=fetch) {
         try { return await send(id,key,{...request,_lockHeld:true},signal,quota,transport); }
         finally { release(); }
     }
-    const p={...models[id],...getModelSpec(id,request.model)};
-    if (!ids.includes(id) || !key || /\s/.test(key) || !p?.id) throw new StudyError('Check your provider keys and selected model in Settings.');
-    const tokens=cost(request),limits={...(request.limits||{}),model:p.id};
+    const p=models[id];
+    if (!ids.includes(id) || !key || /\s/.test(key)) throw new StudyError('Check your provider keys in Settings.');
+    const tokens=cost(request),limits=request.limits||{};
     let delay;
     while ((delay=quota.delay(quota.profile(id,limits),tokens))>0) {
         if (delay>120000) throw new StudyError(`${p.name} is cooling down. Resume later.`);
@@ -132,7 +130,7 @@ export async function send(id,key,request,signal,quota,transport=fetch) {
         const response=await transport(p.url,{
             method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,
             headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
-            body:JSON.stringify({model:p.id,max_tokens:Math.min(request.output,p.output),messages:[
+            body:JSON.stringify({model:p.model,max_tokens:request.output,messages:[
                 {role:'system',content:request.system},{role:'user',content:request.user}
             ]})
         });

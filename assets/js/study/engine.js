@@ -1,6 +1,5 @@
 import {caps, plan, requestFor, validate, assemble, estimate, StudyError} from './plan.js';
 import {ids, cost, send, sleep, selectContext, label} from './providers.js';
-import {getCatalog} from './catalog.js';
 import {digest} from './store.js';
 
 export async function dispatch(job,{profile,quota,save,signal,report,invoke,pause=sleep}) {
@@ -54,8 +53,8 @@ export async function dispatch(job,{profile,quota,save,signal,report,invoke,paus
 
 export function createEngine({store,quota,settings,report,stage,transport}) {
     function profile(id) {
-        const {key,limits,model}=settings(id);
-        return key && getCatalog(id).some(item=>item.id===model) ? quota.profile(id,{...limits,model}) : null;
+        const {key,limits}=settings(id);
+        return key ? quota.profile(id,limits) : null;
     }
     function available() {
         const configured=ids.map(profile).filter(Boolean);
@@ -64,7 +63,7 @@ export function createEngine({store,quota,settings,report,stage,transport}) {
         if (!ready.length) throw new StudyError('All providers are cooling down or out of quota. Resume later.');
         return ready;
     }
-    const invoke=(id,request,signal)=>{const config=settings(id);return send(id,config.key,{...request,model:config.model,limits:config.limits},signal,quota,transport);};
+    const invoke=(id,request,signal)=>send(id,settings(id).key,{...request,limits:settings(id).limits},signal,quota,transport);
     async function process(job,signal) {
         signal.throwIfAborted();
         await stage(job);
