@@ -1,0 +1,1 @@
+{"name":"kyro-workspace-static","private":true,"type":"module","scripts":{"test:pipeline":"node --test tests/pipeline.mjs"}}
