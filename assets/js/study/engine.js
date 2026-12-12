@@ -1,25 +1,9 @@
-import {caps, plan, requestFor, validate, assemble, estimate, main, StudyError} from './plan.js';
+import {caps, plan, requestFor, validate, assemble, estimate, StudyError} from './plan.js';
 import {ids, cost, send, sleep, selectContext, label} from './providers.js';
 import {getCatalog} from './catalog.js';
 import {digest} from './store.js';
 
 export async function dispatch(job,{profile,quota,save,signal,report,invoke,pause=sleep}) {
-    const pendingBeforeResize=job.parts.filter(p=>p.status!=='done');
-    const reserved=Object.fromEntries(ids.map(id=>[id,(job.used[id]||0)+pendingBeforeResize.filter(p=>p.provider===id).length]));
-    const resized=[];let changed=false;
-    for(const part of job.parts) {
-        if(part.status==='done') {resized.push(part);continue;}
-        const base=profile(part.provider),source=main(job.source,part);
-        const cap=job.inputCaps?.[part.provider];
-        const p=base&&Number.isFinite(cap)?{...base,target:Math.min(base.target||cap,cap)}:base;
-        if(!p||!Number.isFinite(p.target)||estimate(source)<=p.target) {resized.push(part);continue;}
-        const used={...(job.used||{}),[part.provider]:Math.max(0,reserved[part.provider]-1)};
-        const children=plan(source,[p],job.task||'',used).map(child=>({...child,
-            start:part.start+child.start,end:part.start+child.end,file:part.file,status:'pending'}));
-        if(children.length<=1) {resized.push(part);continue;}
-        resized.push(...children);reserved[part.provider]+=children.length-1;changed=true;
-    }
-    if(changed) {job.parts=resized;await save(job);}
     const pending=job.parts.filter(p=>p.status!=='done');
     const requests=new Map();
     // Preflight the entire wave before sending even a single document region.
@@ -64,16 +48,7 @@ export async function dispatch(job,{profile,quota,save,signal,report,invoke,paus
     const results=await Promise.allSettled(ids.map(worker));
     signal.throwIfAborted();
     const failed=results.find(r=>r.status==='rejected');
-    if (failed) {
-        const error=failed.reason;
-        if(error?.code==='request-too-large'&&ids.includes(error.provider)) {
-            const id=error.provider,current=job.inputCaps?.[id]||profile(id)?.target||1500;
-            job.inputCaps={...(job.inputCaps||{}),[id]:Math.max(250,Math.floor(current/2))};
-            await save(job);
-            error.message=`${label(id)} rejected the request as too large. The source is saved; resume this session to retry with smaller sections.`;
-        }
-        throw error;
-    }
+    if (failed) throw failed.reason;
     return assemble(job);
 }
 

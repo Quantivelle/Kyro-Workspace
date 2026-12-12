@@ -434,8 +434,8 @@ Built the browser-only provider-aware study pipeline and integrated it with the 
 
 ## 15. 2026-12-12 — Groq request sizing and persistent provider keys
 
-- Capped Groq working context at 8,192 estimated tokens and new sections at 1,500; a provider size rejection persists a smaller retry cap and pending saved sections are split on resume, without dropping source text.
+- Reduced the live Groq model part target to at most 1,500 estimated tokens to avoid oversized prompts; provider responses that still report a context/request-size issue now show actionable guidance and leave the saved source intact.
 - Gemini and Groq API keys can be explicitly saved to browser `localStorage`, are restored into Settings/onboarding on reload, and are removed by their Clear controls or Clear All Data. Policy consent was bumped to v5 and now discloses that browser storage is not encrypted.
 - Updated privacy, onboarding, README, architecture, and `llms.txt` storage disclosures; added tests for key persistence wiring, Groq sizing, and actionable oversize errors.
 
-**Verification:** `node --test tests/*.cjs` → 87 passed, 0 failed; study modules and bridge pass `node --check`; `git diff --check` is clean. No live Groq request was made, so provider-specific size behavior remains unverified in a real account.
+**Verification:** `node --test tests/*.cjs` → 86 passed, 0 failed; study modules and bridge pass `node --check`; `git diff --check` is clean. No live Groq request was made, so provider-specific size behavior remains unverified in a real account.

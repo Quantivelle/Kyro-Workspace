@@ -43,25 +43,6 @@ test('dispatch runs three provider queues in parallel, sequential per provider, 
   assert.ok(result.indexOf('Part 1: Part 1')<result.indexOf('Part 2: Part 2'));
 });
 
-test('oversized saved Groq parts are split more conservatively after a provider size rejection',async()=>{
-  const source='Groq request sizing example. '.repeat(150);
-  const job={source,task:'',used:{},parts:[{start:0,end:source.length,provider:'groq',status:'pending'}]};
-  const quota=providers.createQuota({getItem:()=>null,setItem:()=>{}});
-  const profile=id=>({...quota.profile(id),name:'Groq',context:20000,output:4096,target:1500,tpm:20000,dailyTokens:20000,remaining:10});
-  await assert.rejects(engine.dispatch(job,{profile,quota,save:async()=>{},signal:new AbortController().signal,report:()=>{},
-    invoke:async()=>{const error=new plan.StudyError('too large');error.code='request-too-large';error.provider='groq';throw error;}
-  }),/resume this session to retry with smaller sections/);
-  assert.equal(job.inputCaps.groq,750);
-  assert.equal(job.parts.length,1);
-  let calls=0;
-  await engine.dispatch(job,{profile,quota,save:async()=>{},signal:new AbortController().signal,report:()=>{},
-    invoke:async()=>{calls++;return 'invalid metadata';}
-  });
-  assert.ok(calls>1);
-  assert.ok(job.parts.every(part=>plan.estimate(source.slice(part.start,part.end))<=750));
-  assert.equal(job.parts.map(part=>part.content).join(''),source);
-});
-
 test('dispatch preflights all provider queues before any request when a budget is short',async()=>{
   const source='A 1. B 2.';
   const parts=[{start:0,end:source.length,provider:'groq',status:'pending',output:500}];
