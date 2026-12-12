@@ -2806,7 +2806,7 @@
                 <p class="pc-lede" id="pcDesc"><strong>Kyro-Workspace is local-first</strong> &mdash; no servers, no accounts, no analytics. Before you can use the app, confirm that you understand how your data is handled:</p>
                 <ul class="pc-points">
                     <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>Nothing is uploaded to us.</strong> Your notes and settings stay in this browser (IndexedDB + localStorage), on this device only.</span></li>
-                    <li><span class="pc-arrow" aria-hidden="true">&rarr;</span><span><strong>AI requests send extracted text, your prompts and relevant chat context</strong> to OpenRouter or, in optional multi-provider mode, your enabled providers (Google Gemini, Groq, OpenRouter). Study sessions including extracted text are saved in this browser. The app also requests the OpenRouter model catalog.</span></li>
+                    <li><span class="pc-arrow" aria-hidden="true">&rarr;</span><span><strong>AI requests send extracted text, your prompts and relevant chat context</strong> to the provider you choose (OpenRouter, Google Gemini or Groq). Model-list refreshes send your key to that provider for its catalog; catalog requests do not include your PDF text. Study sessions including extracted text are saved in this browser.</span></li>
                     <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>Your API key stays on this device</strong> and is only used to authenticate requests you start.</span></li>
                     <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>No tracking. No cookies. No analytics. No telemetry.</strong></span></li>
                     <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>You stay in control</strong> &mdash; delete everything anytime via your browser&rsquo;s site data, or reopen this consent from Settings.</span></li>
@@ -2823,7 +2823,7 @@
                 <div class="pc-hint" id="pcAckHint">You must tick the box to continue &mdash; the app stays locked until you accept.</div>
             </div>
             <div class="pc-foot">
-                <div class="pc-meta">Policy v3 &middot; Effective 12 December 2026<br>Kyro-Workspace &mdash; local-first by design</div>
+                <div class="pc-meta">Policy v4 &middot; Effective 12 December 2026<br>Kyro-Workspace &mdash; local-first by design</div>
                 <div class="pc-cta">
                     <span class="pc-lock-note" id="pcLockNote">App locked until accepted</span>
                     <button type="button" class="pc-btn" id="pcAcceptBtn" disabled>Accept &amp; Continue</button>
@@ -2853,7 +2853,7 @@
             'use strict';
             var STORE_KEY = 'studymind_privacy_consent_v2';
             var LEGACY_KEYS = ['studymind_privacy_accepted'];
-            var POLICY_VERSION = 3;
+            var POLICY_VERSION = 4;
             var SIGNING_SALT = 'studymind::consent::v2';
             var CHECK_MS = 1000;
 
@@ -3643,11 +3643,11 @@
                         </svg>
                     </div>
                     <ul class="onb-checklist">
-                        <li><strong>API Key</strong> — Stored only in your browser's <code style="background:var(--bg2);padding:0.05rem 0.25rem;border-radius:3px;font-size:0.65rem">localStorage</code>. Never sent anywhere except OpenRouter</li>
+                        <li><strong>Provider keys</strong> — OpenRouter uses localStorage; optional Gemini/Groq keys stay in tab memory. Each key is sent only to its matching provider when you generate.</li>
                         <li><strong>Notes</strong> — Saved in IndexedDB (browser database). Export as JSON anytime</li>
-                        <li><strong>Model Selection</strong> — Choose from 8+ free AI models or enter any OpenRouter model ID</li>
+                        <li><strong>Model selection</strong> — Refresh provider catalogs in Settings or here. OpenRouter models are filtered to zero-priced entries; Gemini and Groq show models available to your key. Free-tier access depends on your account and region.</li>
                         <li><strong>Replay Guide</strong> — Click "Show Welcome Again" in Settings to replay this guide</li>
-                        <li><strong>No Kyro account</strong> — AI generation uses your own OpenRouter API key, which may require an OpenRouter account.</li>
+                        <li><strong>No Kyro account</strong> — AI generation uses your own provider key; optional Gemini and Groq keys enable automatic multi-provider processing.</li>
                     </ul>
                 </section>
 
@@ -3655,7 +3655,7 @@
                 <section class="onb-step" data-step="12" aria-label="Connect your AI key">
                     <div class="onb-api">
                         <div class="onb-api-head"><h3>Connect your AI</h3><span class="onb-api-badge" id="onbKeyBadge" style="display:none">Saved ✓</span></div>
-                        <p class="onb-api-desc">Kyro-Workspace uses <strong style="color:var(--tx1)">OpenRouter</strong> to run powerful models. Add your free API key once — it's stored only on this device and powers all generations. You can also manage it anytime from <strong>Settings</strong> (top-left gear).</p>
+                        <p class="onb-api-desc">Add an OpenRouter key for the existing generator, and optional Google Gemini or Groq keys for automatic multi-provider study generation. Each provider key is sent only to that provider. Gemini and Groq keys stay in tab memory and are cleared when you reload. Configure and change models in <strong>Settings</strong> anytime.</p>
                         <label for="onbApiInput" style="font-size:0.68rem;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:var(--tx1);display:block;margin-bottom:0.3rem">API Key</label>
                         <div class="onb-input-row">
                             <div class="onb-input-wrap"><input id="onbApiInput" class="onb-input" type="password" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" aria-describedby="onbApiHelp"><button class="onb-eye" id="onbEye" type="button" aria-label="Show API key"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button></div>
@@ -3663,7 +3663,12 @@
                         </div>
                         <div class="onb-status" id="onbStatus" role="status" aria-live="polite"></div>
                         <div class="onb-hint" id="onbApiHelp"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/><path d="M8 10V8M8 6h.01"/></svg> Don't have a key? <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get your free key at openrouter.ai/keys <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 3h6v6"/><path d="M3 11V5h6"/><path d="M11 3L3 11"/></svg></a></div>
-                        <div class="onb-acc" id="onbAcc"><button class="onb-acc-btn" type="button" aria-expanded="false" aria-controls="onbAccBody">How to get your API key <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg></button><div class="onb-acc-body" id="onbAccBody"><ol><li><strong>Open</strong> <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color:var(--tx1);font-weight:600">openrouter.ai/keys</a> and sign in (Google/GitHub).</li><li><strong>Create Key</strong> → click <em>Create API Key</em>, give it a name.</li><li><strong>Copy &amp; Paste</strong> the key starting with <code style="background:var(--bg2);padding:0.08rem 0.3rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.7rem">sk-or-v1-…</code> above and hit <strong>Save</strong>.</li></ol><div class="onb-acc-note"><strong>Private &amp; local:</strong> Your key is saved in this browser's <code style="font-family:'JetBrains Mono',monospace">localStorage</code> only. It never leaves your device except to call OpenRouter directly. Clear it anytime in Settings → Clear. Free tier is enough to start.</div></div></div>
+                        <div class="onb-acc" id="onbAcc"><button class="onb-acc-btn" type="button" aria-expanded="false" aria-controls="onbAccBody">How to get your OpenRouter API key <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg></button><div class="onb-acc-body" id="onbAccBody"><ol><li><strong>Open</strong> <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color:var(--tx1);font-weight:600">openrouter.ai/keys</a> and sign in.</li><li><strong>Create a key</strong>, copy it and paste it above.</li></ol><div class="onb-acc-note"><strong>Private &amp; local:</strong> The OpenRouter key is saved in this browser and sent directly only to OpenRouter.</div></div></div>
+                        <div class="study study__onboarding" style="margin-top:.8rem">
+                            <strong>Optional Gemini and Groq providers</strong>
+                            <p class="study__hint">Add either key and choose a model. Once configured, your existing Generate, Quiz, Q&amp;A and Study Pack options use the selected available providers automatically. Keys stay in tab memory only. OpenRouter is configured above.</p>
+                            <div id="studyOnboardingProviders"></div>
+                        </div>
                     </div>
                 </section>
 
@@ -3715,8 +3720,7 @@
             <div class="settings-list">
                 <details class="study" id="studySettings" hidden>
                     <summary>Multi-provider processing</summary>
-                    <label class="study__check"><input type="checkbox" id="studyMode"> Use study sessions this tab</label>
-                    <p>Enabled providers receive extracted text, study material and questions. Text and results stay in IndexedDB until discarded. Use free-tier accounts; provider charges and limits may apply.</p>
+                    <p>Providers with a saved-in-this-tab key are used automatically whenever you choose a generation option. No separate processing button or mode switch is required. Text and results stay in IndexedDB until discarded.</p>
                     <p class="study__hint">Gemini and Groq keys stay in memory until cleared or reloaded. OpenRouter uses the saved key below. Set optional limits from your account dashboard. Blank means unknown, not unlimited.</p>
                     <div id="studyProviders"></div>
                 </details>
@@ -3755,7 +3759,7 @@
                     </div>
                     <div class="settings-item-value" id="privacyConsentStatus">Checking consent status...</div>
                     <ul class="settings-privacy-facts">
-                        <li><strong>Leaves this device:</strong> AI requests send extracted text, prompts and relevant chat context to OpenRouter or enabled study providers (Gemini, Groq, OpenRouter). The app also requests the OpenRouter model catalog.</li>
+                        <li><strong>Leaves this device:</strong> AI requests send selected text to the provider you choose. Refreshing model lists sends the matching key to that provider; it does not include PDF text.</li>
                         <li><strong>Stored locally:</strong> OpenRouter key and quota estimates &rarr; localStorage; notes and resumable study sessions &rarr; IndexedDB; Gemini/Groq keys &rarr; tab memory only.</li>
                         <li><strong>Never collected:</strong> no tracking, no analytics, no accounts, no Kyro-Workspace servers.</li>
                     </ul>
@@ -3861,13 +3865,6 @@
                     </button>
                 </h2>
 
-                <section class="study" id="studyWorkspace" aria-label="Study processing" hidden>
-                    <div class="study__row"><strong id="studyHeading">Multi-provider processing</strong>
-                        <button class="study__action" type="button" id="studyConfigure">Configure providers</button>
-                        <button class="study__action study__action--primary" type="button" id="studyRefine" hidden>Refine &amp; open notes</button>
-                    </div>
-                    <p class="study__hint" id="studyStatus" role="status"></p>
-                </section>
                 <div class="tabs">
                     <div class="tab active" data-tab="summarize">Summarize</div>
                     <div class="tab" data-tab="qa">Q&A</div>
@@ -6164,7 +6161,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
         }
         // Shared UI runner: single streaming/review/final-paint path for ai() and aiWithCorrection().
         async function runPipelineToUI(opts) {
-            if (window.KyroStudy?.enabled()) return window.KyroStudy.generate(opts);
+            if (window.KyroStudy?.shouldHandle()) return window.KyroStudy.generate(opts);
             const outEl = opts.outEl, btn = opts.btn, task = opts.task, label = opts.label || opts.task;
             const config = normalizeGenerationConfig(opts.config);
             if (!tryAcquireLock(label, btn)) return null;
@@ -6385,7 +6382,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
 
         // === COMPLETE STUDY PACK GENERATOR ===
         async function generateStudyPack(content, outEl, btn) {
-            if (window.KyroStudy?.enabled()) return window.KyroStudy.generate({contentType:'pack', label:'Study Pack', outEl, btn});
+            if (window.KyroStudy?.shouldHandle()) return window.KyroStudy.generate({contentType:'pack', label:'Study Pack', outEl, btn});
             content = (content && content.trim()) ? content : (ext.full && ext.full.trim() ? ext.full : (ext.text||''));
             if (!content || !content.trim()) { toast('Extract content first', 'wa'); return; }
             if (!tryAcquireLock('Study Pack', btn)) return;
@@ -11591,7 +11588,7 @@ Respond in the same language as the user’s query unless asked otherwise.`;
             var ONB_KEY='documind_onboarding_seen_v2', TOTAL=14, step=0, lastFocus=null;
             function hasSeen(){ try{ return localStorage.getItem(ONB_KEY)==='1'; }catch(e){ return false; } }
             function markSeen(){ try{ localStorage.setItem(ONB_KEY,'1'); }catch(e){} }
-            function hasKey(){ try{ var k=localStorage.getItem('documind_api_key_v2'); return !!(k&&k.trim()); }catch(e){ return !!KEY; } }
+            function hasKey(){ try{ var k=localStorage.getItem('documind_api_key_v2'); if(k&&k.trim())return true; }catch(e){} try{return !!(window.KyroStudy&&KyroStudy.hasAnyKey());}catch(e){return !!KEY;} }
             function updateDots(){ if(!DOTS) return; var ds=DOTS.querySelectorAll('.onb-dot'); for(var i=0;i<ds.length;i++){ ds[i].className='onb-dot'+(i<step?' done':i===step?' active':''); } }
             function updateProgress(){ if(PROG) PROG.style.width=((step+1)/TOTAL*100)+'%'; }
             function updateNav(){ if(BACK) BACK.disabled=step===0; if(NEXT){ NEXT.innerHTML = step===TOTAL-1 ? 'Get Started <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8l3 3 5-6"/></svg>' : 'Continue <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3l5 5-5 5"/></svg>'; NEXT.setAttribute('aria-label', step===TOTAL-1 ? 'Get started' : 'Continue'); } if(SKIP) SKIP.style.visibility = step===TOTAL-1 ? 'hidden' : 'visible'; }
