@@ -71,8 +71,9 @@ export function plan(source, providers, task = '', used = {}) {
         const available = Math.min(caps[p.id] - (used[p.id] || 0), p.remaining ?? Infinity);
         const room = Math.min(p.context, p.tpm || Infinity, p.dailyTokens ?? Infinity);
         const output = Math.min(p.output, Math.floor(room / 2));
+        const target=Number.isFinite(p.target)?p.target:Infinity;
         const limit = Math.floor(Math.min((room - output - 900 - estimate(task))/1.75,
-            task ? (output-350)/1.6 : p.target));
+            task ? Math.min((output-350)/1.6,target) : target));
         if (limit > 80) for (let i=0; i<available; i++) slots.push({provider:p.id,limit,output});
     }
     const parts = [];
