@@ -18,7 +18,7 @@ The current product is a small static site with one large application page:
 - `app.html` is the browser application and currently contains nearly all application HTML, CSS, and JavaScript.
 - Browser storage holds notes, chats, settings, consent state, and BYOK credentials. The provider-aware study pipeline stores resumable extracted text, parts, metadata and outputs in a separate IndexedDB database.
 - PDF parsing, SHA-256 document matching, study planning, validation and deterministic assembly run locally with pdf.js and native ES modules.
-- Existing generation choices automatically route through the configured study pipeline when provider keys are present. It can use Google Gemini, the Requesty gateway (free, zero-priced chat models only) and OpenRouter; it is bounded to 10/5/2 initial parts (17 total).
+- Legacy AI generation uses OpenRouter. The explicit opt-in study workflow can route preassigned requests directly to Google Gemini, Groq and OpenRouter; it is bounded to 10/5/2 initial parts (17 total).
 - Third-party browser libraries and fonts are vendored in the repository rather than loaded from runtime CDNs.
 
 The next phase should **extract concerns incrementally** into native ES modules while preserving the working monolith through compatibility adapters.
@@ -320,7 +320,7 @@ Chat input
 | `documind_saved_notes_v1` | localStorage | `DocuMindSave` | Fallback notes and migration source |
 | `documind_saved_stats_v1` | localStorage | `DocuMindSave` | Note count and byte usage cache |
 | `documind_api_key_v2` | localStorage | Legacy BYOK config | OpenRouter API key; currently plaintext |
-| `documind_study_{gemini,requesty}_api_key` | localStorage | Provider settings | Gemini/Requesty API keys saved only after explicit action; plaintext, clearable in Settings |
+| `documind_study_{gemini,groq}_api_key` | localStorage | Provider settings | Gemini/Groq API keys saved only after explicit action; plaintext, clearable in Settings |
 | `documind_models_cache_v2` | localStorage | Model discovery | Cached free-model IDs and metadata |
 | `documind_active_model` | localStorage | Settings | Selected model ID |
 | `documind_ai_chats` | localStorage | `DocuMindChat` | Chat windows and message history |
@@ -346,11 +346,10 @@ Current external endpoints:
 | `GET` | `https://openrouter.ai/api/v1/models/{model}/endpoints` | Bearer key when available | Check model endpoint availability |
 | `POST` | `https://openrouter.ai/api/v1/chat/completions` | Bearer user key | Legacy generation, stream, review, and chat |
 | `POST` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | Bearer user key | Optional Gemini study parts |
-| `GET` | `https://router.requesty.ai/v1/models` | Bearer Requesty key | Discover Requesty chat models; UI filters explicit zero-price entries |
-| `POST` | `https://router.requesty.ai/v1/chat/completions` | Bearer Requesty key | Requesty Free study parts; Requesty forwards to selected model provider |
+| `POST` | `https://api.groq.com/openai/v1/chat/completions` | Bearer user key | Optional Groq study parts |
 | `POST` | `https://openrouter.ai/api/v1/chat/completions` (`openrouter/free`) | Bearer user key | Optional OpenRouter study parts |
 
-`app.html` CSP `connect-src` explicitly allows `'self'`, OpenRouter, Google Generative Language and Requesty's router host; `index.html` remains self-only. Direct fetches use HTTPS, omit credentials/referrer, reject redirects and never proxy through Kyro.
+`app.html` CSP `connect-src` explicitly allows `'self'`, OpenRouter, Google Generative Language and Groq API hosts; `index.html` remains self-only. Direct fetches use HTTPS, omit credentials/referrer, reject redirects and never proxy through Kyro.
 
 Rules for future providers:
 
@@ -580,7 +579,7 @@ The following are explicitly out of scope unless the project constraints change:
 
 ## 14. User-approved multi-provider study processing
 
-This provider-aware feature is implemented in native modules under `assets/js/study/` and a narrow `assets/js/legacy-study-bridge.js`. Existing generation controls automatically route through configured providers. Gemini/Requesty keys are saved to browser `localStorage` only after explicit user action, alongside the existing OpenRouter key. Policy consent is version 6 and discloses gateway forwarding and persistent local checkpoints. Unfinished legacy Groq parts are retargeted to Requesty only when the user has configured a Requesty key; obsolete Groq keys are removed locally.
+This opt-in feature is implemented in native modules under `assets/js/study/` and a narrow `assets/js/legacy-study-bridge.js`. The default legacy OpenRouter generation flow remains available. Existing generation controls automatically route through configured providers. Gemini/Groq keys are saved to browser `localStorage` only after explicit user action, alongside the existing OpenRouter key. Policy consent is version 5 and discloses direct provider requests and persistent local checkpoints.
 
 | Module | Responsibility |
 | :--- | :--- |
@@ -591,7 +590,7 @@ This provider-aware feature is implemented in native modules under `assets/js/st
 | `study/controls.js` | BYOK inputs, explicit enable switches, optional account limits, usage and saved session controls |
 | `legacy-study-bridge.js` | Consent, extraction/generation/chat compatibility, existing global lock and actual status panel integration |
 
-The catalog ceilings are engineering envelopes, not account guarantees. Gemini model limits are read from Google's key-filtered catalog. Requesty's key-filtered catalog supplies currently available chat models and pricing; only explicit zero-price entries are shown, while Requesty free-model quotas and catalog entries can change. Requesty requests use conservative 8k-context/1.5k-section envelopes. The implementation uses a conservative 32k-input/8k-output envelope for the variable `openrouter/free` upstream. No provider probes are made; blank account limits mean unknown, not unlimited. Rolling 24-hour estimates, model context/output limits, actual response finish reasons and available rate-limit headers are tracked, but the app cannot promise provider availability or determine true billed token counts.
+The catalog ceilings are engineering envelopes, not account guarantees. The Gemini 3.5 Flash-Lite and Groq GPT-OSS-20B identifiers/context metadata were cross-checked against the public [LiteLLM model catalog](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) on 2026-12-12. The implementation caps Groq output at 4,096, and uses a conservative 32k-input/8k-output envelope for the variable `openrouter/free` upstream. No provider probes are made; blank account limits mean unknown, not unlimited. Rolling 24-hour estimates, model context/output limits, actual response finish reasons and available rate-limit headers are tracked, but the app cannot promise provider availability or determine true billed token counts.
 
 Each request includes only its assigned owned range and small read-only neighbor context. Refinement responses carry compact metadata in the same response. Complete output, finish reason, metadata, fenced math/code and source numeric/formula preservation checks must pass before a part replaces its slot. Very large parts use AI-targeted additions keyed to exact owned source lines and retain the full original locally. Local assembly creates headings, TOC anchors, formula list and metadata-derived concept connections without extra AI requests. If a complete plan cannot fit, no request starts. Interrupted provider calls may still consume quota; a browser cannot continue running while closed.
 

@@ -2,25 +2,21 @@ import {StudyError} from './plan.js';
 
 const endpoints={
     gemini:'https://generativelanguage.googleapis.com/v1beta/models',
-    requesty:'https://router.requesty.ai/v1/models',
+    groq:'https://api.groq.com/openai/v1/models',
     openrouter:'https://openrouter.ai/api/v1/models'
 };
 const defaults={
     gemini:{id:'gemini-3.5-flash-lite',context:32768,output:4096,target:6000},
-    requesty:{id:'nvidia/nemotron-3-super-120b-a12b',context:8192,output:4096,target:1500},
+    groq:{id:'openai/gpt-oss-20b',context:65536,output:4096,target:1000},
     openrouter:{id:'openrouter/free',context:32768,output:4096,target:10000}
 };
 const catalogs=new Map();
-const excluded=/whisper|audio|speech|tts|embed|guard|safeguard|moderation|safety|rerank|transcri|image-generation/i;
+const excluded=/whisper|audio|speech|tts|embed|guard|safeguard|moderation|rerank|transcri|image-generation/i;
 const number=(value,fallback)=>Number.isFinite(Number(value))&&Number(value)>0?Math.floor(Number(value)):fallback;
-const free=value=>value!==undefined&&value!==null&&String(value).trim()!==''&&Number(value)===0;
-function requestyFree(item) {
-    const tiers=Array.isArray(item.pricing)?item.pricing:[];
-    return tiers.length>0&&tiers.every(tier=>free(tier.input_price??item.input_price)&&free(tier.output_price??item.output_price));
-}
+const free=value=>Number(value)===0;
 
 function responseError(id,status) {
-    const provider=id==='gemini'?'Google Gemini':id==='requesty'?'Requesty':'OpenRouter';
+    const provider=id==='gemini'?'Google Gemini':id==='groq'?'Groq':'OpenRouter';
     if(status===401||status===403) return `${provider}: key rejected or model access denied. Check the key and provider account.`;
     if(status===429) return `${provider}: model list is rate-limited. Wait before refreshing.`;
     return `${provider}: could not load models (${status}). Check network access, key permissions and provider CORS access.`;
@@ -46,7 +42,7 @@ export async function fetchCatalog(id,key,transport=fetch,signal) {
     try {
         const headers={Accept:'application/json'};
         if(id==='gemini') headers['x-goog-api-key']=key;
-        else if(id==='requesty'||id==='openrouter') headers.Authorization='Bearer '+key;
+        else if(id==='groq'||id==='openrouter') headers.Authorization='Bearer '+key;
         const url=id==='gemini'?endpoints[id]+'?pageSize=100':endpoints[id];
         const response=await transport(url,{method:'GET',headers,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
         if(!response.ok) throw new StudyError(responseError(id,response.status));
@@ -60,13 +56,13 @@ export async function fetchCatalog(id,key,transport=fetch,signal) {
                     context:number(item.inputTokenLimit,32768),output:number(item.outputTokenLimit,4096),
                     target:Math.min(50000,number(item.inputTokenLimit,32768)),freeTierEligible:false,
                     availability:'Available to this key; provider pricing and free-tier quotas depend on account and region.'}));
-        } else if(id==='requesty') {
-            models=rows.filter(item=>typeof item.id==='string' && item.api==='chat' &&
-                !excluded.test(item.id) && requestyFree(item) && number(item.context_window,0)>0)
+        } else if(id==='groq') {
+            models=rows.filter(item=>typeof item.id==='string' && item.active!==false &&
+                !excluded.test(item.id) && number(item.context_window,0)>0)
                 .map(item=>({id:item.id,name:item.id,context:Math.min(8192,number(item.context_window,32768)),
-                    output:Math.min(4096,number(item.max_output_tokens,4096)),
-                    target:Math.min(1500,number(item.context_window,32768)),freeTierEligible:true,
-                    availability:'Listed free by Requesty; free-model quotas are shared across your organization and the catalog can change.'}));
+                    output:number(item.max_completion_tokens||item.max_output_tokens,4096),
+                    target:Math.min(1500,number(item.context_window,32768)),freeTierEligible:false,
+                    availability:'Available to this key; verify current free-tier eligibility, rate limits and billing in your Groq account.'}));
         } else {
             models=rows.filter(item=>typeof item.id==='string' && /:free$/i.test(item.id) &&
                 free(item.pricing?.prompt)&&free(item.pricing?.completion) && !excluded.test(item.id))
@@ -78,13 +74,13 @@ export async function fetchCatalog(id,key,transport=fetch,signal) {
                 availability:'Routes only to free models when available; upstream capacity and limits still vary.'});
         }
         const unique=[...new Map(models.map(item=>[item.id,item])).values()].sort((a,b)=>a.id.localeCompare(b.id));
-        if(!unique.length) throw new StudyError(`${id==='gemini'?'Google Gemini':id==='requesty'?'Requesty':'OpenRouter'} returned no eligible ${id==='requesty'?'free ':''}text-generation models for this key.`);
+        if(!unique.length) throw new StudyError(`${id==='gemini'?'Google Gemini':id==='groq'?'Groq':'OpenRouter'} returned no eligible text-generation models for this key.`);
         catalogs.set(id,unique);
         return unique;
     } catch(error) {
         signal?.throwIfAborted();
         if(error instanceof StudyError) throw error;
-        throw new StudyError(`${id==='gemini'?'Google Gemini':id==='requesty'?'Requesty':'OpenRouter'} model list unavailable. Check the key, connection and CORS access.`);
+        throw new StudyError(`${id==='gemini'?'Google Gemini':id==='groq'?'Groq':'OpenRouter'} model list unavailable. Check the key, connection and CORS access.`);
     } finally {
         clearTimeout(timer);
         signal?.removeEventListener('abort',abort);

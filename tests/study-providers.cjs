@@ -11,25 +11,14 @@ test('quota manager applies rolling request/token limits and provider cooldown f
   const data=new Map();
   const store={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
   const quota=api.createQuota(store,()=>now);
-  const profile=quota.profile('requesty',{rpm:1,tpm:1000,rpd:10,tpd:5000});
+  const profile=quota.profile('groq',{rpm:1,tpm:1000,rpd:10,tpd:5000});
   assert.equal(quota.delay(profile,100),0);
-  quota.count('requesty',100);
-  assert.equal(quota.delay(quota.profile('requesty',{rpm:1,tpm:1000,rpd:10,tpd:5000}),100),60000);
-  quota.feedback('requesty',{status:429,headers:new Headers({'retry-after':'120'})});
-  assert.equal(quota.profile('requesty').until,now+120000);
+  quota.count('groq',100);
+  assert.equal(quota.delay(quota.profile('groq',{rpm:1,tpm:1000,rpd:10,tpd:5000}),100),60000);
+  quota.feedback('groq',{status:429,headers:new Headers({'retry-after':'120'})});
+  assert.equal(quota.profile('groq').until,now+120000);
   now+=86400001;
-  assert.equal(quota.profile('requesty').used,0);
-});
-
-test('Requesty free-tier defaults conservatively cap shared organization requests',()=>{
-  const quota=api.createQuota({getItem:()=>null,setItem:()=>{}});
-  const profile=quota.profile('requesty');
-  assert.equal(profile.rpm,20);
-  assert.equal(profile.remaining,200);
-  for(let i=0;i<20;i++)quota.count('requesty',10);
-  assert.ok(quota.delay(quota.profile('requesty'),10)>=59900);
-  for(let i=20;i<200;i++)quota.count('requesty',10);
-  assert.equal(quota.profile('requesty').remaining,0);
+  assert.equal(quota.profile('groq').used,0);
 });
 
 test('quota manager records actual exposed remaining-capacity headers and subtracts later local usage',()=>{
@@ -77,7 +66,7 @@ test('provider transport is direct, fresh-context, bounded, abortable and never 
 test('incomplete responses and HTTP errors do not retry or replace content',async()=>{
   let calls=0;
   const quota=api.createQuota({getItem:()=>null,setItem:()=>{}});
-  await assert.rejects(api.send('requesty','key',{system:'s',user:'u',output:50},new AbortController().signal,quota,async()=>{
+  await assert.rejects(api.send('groq','key',{system:'s',user:'u',output:50},new AbortController().signal,quota,async()=>{
     calls++;return new Response(JSON.stringify({choices:[{finish_reason:'length',message:{content:'partial'}}]}),{status:200});
   }),/incomplete response/);
   await assert.rejects(api.send('openrouter','key',{system:'s',user:'u',output:50},new AbortController().signal,quota,async()=>{
@@ -89,18 +78,18 @@ test('incomplete responses and HTTP errors do not retry or replace content',asyn
 
 test('oversized provider requests return an actionable size error without changing source',async()=>{
   const quota=api.createQuota({getItem:()=>null,setItem:()=>{}});
-  await assert.rejects(api.send('requesty','key',{system:'system',user:'source remains saved',output:100},new AbortController().signal,quota,async()=>
+  await assert.rejects(api.send('groq','key',{system:'system',user:'source remains saved',output:100},new AbortController().signal,quota,async()=>
     new Response(JSON.stringify({error:{message:'Request too long for selected model'}}),{status:400,headers:{'content-type':'application/json'}})
-  ),error=>{assert.match(error.message,/Requesty Free: request exceeded this model’s input limit.*source is still saved/);assert.equal(error.code,'request-too-large');assert.equal(error.provider,'requesty');return true;});
+  ),error=>{assert.match(error.message,/Groq: request exceeded this model’s input limit.*source is still saved/);assert.equal(error.code,'request-too-large');assert.equal(error.provider,'groq');return true;});
 });
 
 test('chat context selection uses all content if it fits and labels targeted retrieval if not',()=>{
-  const profiles=[{id:'requesty',context:4000,output:4096,tpm:4000,dailyTokens:4000}];
+  const profiles=[{id:'groq',context:4000,output:4096,tpm:4000,dailyTokens:4000}];
   const parts=[{content:'Newton third law: action and reaction are equal. '.repeat(80),card:{concepts:['force'],headings:['Newton']}}];
   const fit=api.selectContext(profiles,parts,'Explain Newton’s third law');
   assert.equal(fit.partial,false);
   assert.match(fit.request.user,/Newton third law/);
-  const limited=api.selectContext([{id:'requesty',context:700,output:100,tpm:700,dailyTokens:700}],parts,'Newton third law');
+  const limited=api.selectContext([{id:'groq',context:700,output:100,tpm:700,dailyTokens:700}],parts,'Newton third law');
   assert.equal(limited.partial,true);
   assert.match(limited.request.user,/Newton third law/);
 });

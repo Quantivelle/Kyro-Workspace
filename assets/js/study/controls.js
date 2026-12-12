@@ -6,8 +6,7 @@ export function controls(doc,storage,quota,routerKey,change) {
     const byId=id=>doc.getElementById(id);
     const keyName=id=>`documind_study_${id}_api_key`;
     function loadKey(id) {try{return storage?.getItem(keyName(id))?.trim()||'';}catch{return '';}}
-    const memory={gemini:loadKey('gemini'),requesty:loadKey('requesty')},fields={};
-    try{storage?.removeItem('documind_study_groq_api_key');}catch{}
+    const memory={gemini:loadKey('gemini'),groq:loadKey('groq')},fields={};
     function el(tag,text='',style='') {
         const node=doc.createElement(tag);
         if(text) node.textContent=text;
@@ -75,8 +74,8 @@ export function controls(doc,storage,quota,routerKey,change) {
             key.addEventListener('input',()=>{if(key.value.trim()!==memory[id])status.textContent='Unsaved key change. Select “Save key on this device” to use it.';});
             row.append(key,toggle,save,clear);group.append(row);
             const help=el('p','','hint');
-            const link=el('a',id==='gemini'?'Get a Google Gemini API key':'Get a Requesty API key');
-            link.href=id==='gemini'?'https://aistudio.google.com/app/apikey':'https://app.requesty.ai/api-keys';
+            const link=el('a',id==='gemini'?'Get a Google Gemini API key':'Get a Groq API key');
+            link.href=id==='gemini'?'https://aistudio.google.com/app/apikey':'https://console.groq.com/keys';
             link.target='_blank';link.rel='noopener noreferrer';
             help.append(link,doc.createTextNode(' · Saved in this browser’s localStorage until cleared.'));group.append(help);
         }

@@ -10,7 +10,7 @@ test('load study ES module', async () => { planApi = await import(moduleUrl); })
 test('provider-aware plans keep ownership ordered and never exceed 17 parts', () => {
   const providers = [
     {id:'gemini', context:1048576, output:65536, target:50000},
-    {id:'requesty', context:131072, output:4096, target:1100},
+    {id:'groq', context:131072, output:4096, target:1100},
     {id:'openrouter', context:32768, output:8192, target:12000}
   ];
   const source = Array.from({length:240}, (_,i)=>`## Topic ${i+1}\nDefinition ${i+1}: the value is ${i+1}. This example preserves the original relationship.\n\n`).join('');
@@ -19,19 +19,19 @@ test('provider-aware plans keep ownership ordered and never exceed 17 parts', ()
   assert.equal(parts[0].start, 0);
   assert.equal(parts.at(-1).end, source.length);
   assert.ok(parts.every((part,i)=>part.end>part.start && (!i || part.start===parts[i-1].end)));
-  assert.ok(parts.every(p=>['gemini','requesty','openrouter'].includes(p.provider)));
+  assert.ok(parts.every(p=>['gemini','groq','openrouter'].includes(p.provider)));
   assert.ok(parts.some(p=>p.provider==='openrouter'),'medium content should use the smallest eligible provider window');
-  assert.equal(planApi.plan('A 5 kg example.',providers)[0].provider,'requesty');
+  assert.equal(planApi.plan('A 5 kg example.',providers)[0].provider,'groq');
 });
 
 test('preflight refuses content beyond the enabled provider budget without truncation', () => {
-  const providers = [{id:'requesty',context:131072,output:4096,target:1000}];
+  const providers = [{id:'groq',context:131072,output:4096,target:1000}];
   const source = 'A detailed chapter. '.repeat(50000);
   assert.throws(()=>planApi.plan(source,providers),/exceeds the available provider budgets/);
 });
 
 test('planner preserves markdown table blocks and rejects a block larger than any assigned slot', () => {
-  const providers=[{id:'requesty',context:131072,output:4096,target:220}];
+  const providers=[{id:'groq',context:131072,output:4096,target:220}];
   const table='| Item | Value |\n| --- | --- |\n'+Array.from({length:8},(_,i)=>`| row ${i} | value ${i} |`).join('\n')+'\n\n';
   const source='Context paragraph. '.repeat(20)+'\n\n'+table+'After the table. '.repeat(20);
   const parts=planApi.plan(source,providers);
@@ -44,8 +44,8 @@ test('planner preserves markdown table blocks and rejects a block larger than an
 test('zero-request assembly uses metadata and retains distinct formulas in order', () => {
   const source = 'Definition of alpha.\n\nDefinition of beta.';
   const parts = [
-    {start:0,end:25,provider:'requesty',status:'done',content:'Definition of alpha.',card:{title:'Alpha',introduction:'First topic.',headings:['Definition'],concepts:['alpha'],prerequisites:[],key_formulas:['a = 2'],summary:'Alpha.'}},
-    {start:25,end:source.length,provider:'requesty',status:'done',content:'Definition of beta.',card:{title:'Beta',introduction:'Second topic.',headings:['Definition'],concepts:['beta','alpha'],prerequisites:['alpha'],key_formulas:['b = 3'],summary:'Beta.'}}
+    {start:0,end:25,provider:'groq',status:'done',content:'Definition of alpha.',card:{title:'Alpha',introduction:'First topic.',headings:['Definition'],concepts:['alpha'],prerequisites:[],key_formulas:['a = 2'],summary:'Alpha.'}},
+    {start:25,end:source.length,provider:'groq',status:'done',content:'Definition of beta.',card:{title:'Beta',introduction:'Second topic.',headings:['Definition'],concepts:['beta','alpha'],prerequisites:['alpha'],key_formulas:['b = 3'],summary:'Beta.'}}
   ];
   const result=planApi.assemble({source,parts,task:''});
   assert.ok(result.indexOf('Part 1: Alpha') < result.indexOf('Part 2: Beta'));

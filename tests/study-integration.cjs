@@ -23,13 +23,9 @@ test('provider settings expose live model catalog controls in Settings and onboa
   assert.match(controls,/key\.value=memory\[id\]/);
   assert.match(controls,/removeItem\(keyName\(id\)\)/);
   assert.match(controls,/Get a Google Gemini API key/);
-  assert.match(controls,/Get a Requesty API key/);
+  assert.match(controls,/Get a Groq API key/);
   assert.match(controls,/studyOnboardingProviders/);
   assert.match(catalog,/pricing\?\.prompt/);
   assert.match(catalog,/supportedGenerationMethods/);
-  assert.match(catalog,/api==='chat'/);
-  assert.match(catalog,/requestyFree\(item\)/);
-  assert.match(catalog,/router\.requesty\.ai\/v1\/models/);
-  assert.doesNotMatch(controls,/Get a Groq API key/);
-  assert.match(controls,/removeItem\('documind_study_groq_api_key'\)/);
+  assert.match(catalog,/active!==false/);
 });
