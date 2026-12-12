@@ -1,10 +1,10 @@
 # PROGRESS.md — Kyro-Workspace Build Log
 
-> **Last audited:** 2026-12-09
+> **Last audited:** 2026-12-12
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — added a return path from Upload Document to Smart Content Generation (see §7)
+> **Application code changed in this update:** Yes — added the approved opt-in multi-provider study pipeline, local IndexedDB checkpoints, quota tracking, consent disclosure, and tests (see §14)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -16,7 +16,7 @@ The current implementation is functional but still mostly concentrated in `app.h
 
 ### Baseline verification
 
-- `node --test tests/*.cjs` passes: **59 tests passed, 0 failed**, including the Upload-to-Generation return-path regression.
+- Baseline before the multi-provider feature: **59 tests passed, 0 failed**. Current verification is recorded in §14.
 - `git diff --check` is clean; `assets/js/modules/generation-feedback.js` passes `node --check`.
 - The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
@@ -417,3 +417,17 @@ Follow-up after the first pass: the remaining stutter was not in one place but i
 - Created `ARCHITECTURE.md` with the current monolith map and planned ES-module structure.
 - Created `PROGRESS.md` with completed work, current tasks, known issues, and next-step gates.
 - Made no application-code changes.
+
+## 14. 2026-12-12 — Approved multi-provider study pipeline
+
+Built the user-approved browser-only implementation on the current branch. Multi-provider processing is opt-in; the existing OpenRouter flow stays as the default and generation buttons enter the new path only after the user enables the study workspace.
+
+- Added native ES modules for conservative token planning, paragraph/heading boundaries and Markdown table/code/display-math protection; contiguous owned ranges never exceed 17 assignments. Plans preflight input, output and optional account budgets before any request; impossible documents fail without truncation.
+- Added direct, allowlisted Gemini Flash-Lite, Groq GPT-OSS 20B and OpenRouter `openrouter/free` transports. Each part receives fresh instructions and owned text plus read-only context; queues are sequential per provider and parallel across providers, with a global max of three. No routine probes, streaming or automatic AI retries in this workflow.
+- Responses are validated for `finish_reason`, metadata, structure, formulas/numbers and recoverable source before in-place checkpoint replacement. Local assembly produces ordered Markdown, section links, TOC, formula index and metadata-derived concept connections without boundary/master-map requests. Very large source sections use exact-line targeted additions while preserving original content.
+- Added SHA-256 local matching, reusable refined parts, study-format workload jobs, targeted question context selection, IndexedDB jobs/index, rolling per-provider quota estimates, manual account caps, cooldown feedback and resume/discard controls. Legacy OpenRouter generation now uses the same local quota tracker. Gemini/Groq keys are memory-only.
+- Integrated processing with existing extraction, generation buttons, Study Pack, chat, cancellation/status panel and Clear All Data. Policy v3, privacy, landing page, README, architecture and llms.txt disclose provider destinations, IndexedDB persistence, key handling and provider retention/limit caveats.
+- Model IDs and context ceilings were cross-checked against the LiteLLM public catalog on 2026-12-12. Account-specific quotas, real API credentials, model availability by region and live provider calls remain unverified; no provider probes were sent.
+- Added dedicated study pipeline and provider tests. Browser smoke-test attempt was blocked because the bundled Chromium executable cannot launch in this container (`libnspr4.so` unavailable); no browser rendering or live-provider acceptance test has completed.
+
+**Final verification:** `node --test tests/*.cjs` → 77 passed, 0 failed; all five new ES modules and the study bridge pass `node --check`; `git diff --check` is clean. The IndexedDB store was exercised against temporary `fake-indexeddb` (save/list/remove passed). Browser rendering remains unverified: the bundled headless Chromium cannot start here because `libnspr4.so` is missing. No live provider requests or credential-based model checks were made.

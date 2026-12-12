@@ -16,9 +16,9 @@ The current product is a small static site with one large application page:
 
 - `index.html` is the public landing page.
 - `app.html` is the browser application and currently contains nearly all application HTML, CSS, and JavaScript.
-- Browser storage holds notes, chats, settings, consent state, and the user's API key.
-- PDF parsing happens locally with pdf.js.
-- AI generation uses direct browser `fetch` requests to OpenRouter with a user-provided key.
+- Browser storage holds notes, chats, settings, consent state, and BYOK credentials. The optional study workspace also stores resumable extracted text, parts, metadata and outputs in a separate IndexedDB database.
+- PDF parsing, SHA-256 document matching, study planning, validation and deterministic assembly run locally with pdf.js and native ES modules.
+- Legacy AI generation uses OpenRouter. The explicit opt-in study workflow can route preassigned requests directly to Google Gemini, Groq and OpenRouter; it is bounded to 10/5/2 initial parts (17 total).
 - Third-party browser libraries and fonts are vendored in the repository rather than loaded from runtime CDNs.
 
 The next phase should **extract concerns incrementally** into native ES modules while preserving the working monolith through compatibility adapters.
@@ -36,6 +36,7 @@ The next phase should **extract concerns incrementally** into native ES modules 
 ├── app.html                   # Browser application; inline CSS and JS
 ├── assets/
 │   └── js/
+│       ├── legacy-study-bridge.js # Opt-in processing/session compatibility API
 │       ├── legacy-title-bridge.js # Narrow classic-script compatibility API
 │       ├── legacy-generation-bridge.js # Generation-feedback compatibility API
 │       ├── legacy-extraction-bridge.js # Extraction-feedback compatibility API
@@ -110,7 +111,7 @@ index.html
 
 1. A small inline head script that enables `html.lite` for slow or low-capability devices.
 2. Vendored deferred scripts: DOMPurify, pdf.js, Marked, KaTeX, and KaTeX auto-render.
-3. External ES-module bridges exposing the pure title generator as `window.KyroTitleGenerator` and the generation/extraction feedback controllers as `window.KyroGenerationFeedback` / `window.KyroExtractionFeedback` for the classic script.
+3. External ES-module bridges exposing title, generation/extraction feedback, and the opt-in study controller as narrow window APIs. The study bridge delegates to `assets/js/study/` modules and preserves classic app entry points.
 4. An inline splash-screen script.
 5. An inline consent script exposing `window.KyroConsent`.
 6. An inline storage script exposing `window.DocuMindSave`.
@@ -262,7 +263,11 @@ Open app.html
 User selects PDF
     → pdf.js parses the file in the browser
     → Extracted text/HTML enters the `ext` workspace state
-    → User chooses a generator and options
+    → User chooses legacy generation or explicitly enables a study provider
+    → Study mode fingerprints files, plans ≤17 owned parts and preflights input/output budgets
+    → Three independent sequential queues send fresh direct requests (one active request/provider)
+    → Results are validated and checkpointed in-place; source is retained
+    → Local JS stitches ordered content and metadata (no merge requests)
     → Activity card mounts with a stable stage plan and Stop control
     → First-response skeleton occupies the output area
     → Generation pipeline builds prompts and selects a model
@@ -275,7 +280,7 @@ User selects PDF
     → User can save the output through DocuMindSave
 ```
 
-The PDF file itself is not uploaded by Kyro-Workspace. Extracted text and prompts are sent to OpenRouter when the user invokes AI generation.
+PDF binaries stay local. Legacy generation sends selected text to OpenRouter; opted-in study requests send assigned text plus read-only overlap only to their chosen provider. Checkpoints store extracted text and generated outputs locally in `documind_study` until discarded/cleared.
 
 ### 5.3 Save and reopen a note
 
@@ -299,7 +304,7 @@ Settings input
 
 Chat input
     → DocuMindChat state
-    → callAPI → OpenRouter
+    → callAPI → OpenRouter, or targeted Q&A through the opt-in processed knowledge base
     → Rendered assistant response
     → localStorage (`documind_ai_chats`)
     → Optional note update through DocuMindSave
@@ -310,6 +315,8 @@ Chat input
 | Key or database | Storage | Owner | Contents |
 | :--- | :--- | :--- | :--- |
 | `documind_save` / `notes` | IndexedDB | `DocuMindSave` | Saved note records |
+| `documind_study` / `jobs`,`index` | IndexedDB | `assets/js/study/store.js` | SHA-256 session IDs, extracted text, source offsets, pending/completed parts, metadata, outputs and resume indexes; no PDF binaries |
+| `documind_study_quota_*` | localStorage | `providers.js` | Rolling local request/token estimates and cooldown timestamps; not authoritative provider quota |
 | `documind_saved_notes_v1` | localStorage | `DocuMindSave` | Fallback notes and migration source |
 | `documind_saved_stats_v1` | localStorage | `DocuMindSave` | Note count and byte usage cache |
 | `documind_api_key_v2` | localStorage | Legacy BYOK config | OpenRouter API key; currently plaintext |
@@ -336,9 +343,12 @@ Current external endpoints:
 | :--- | :--- | :--- | :--- |
 | `GET` | `https://openrouter.ai/api/v1/models` | None | Discover available models |
 | `GET` | `https://openrouter.ai/api/v1/models/{model}/endpoints` | Bearer key when available | Check model endpoint availability |
-| `POST` | `https://openrouter.ai/api/v1/chat/completions` | Bearer user key | Generate, stream, review, and chat |
+| `POST` | `https://openrouter.ai/api/v1/chat/completions` | Bearer user key | Legacy generation, stream, review, and chat |
+| `POST` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | Bearer user key | Optional Gemini study parts |
+| `POST` | `https://api.groq.com/openai/v1/chat/completions` | Bearer user key | Optional Groq study parts |
+| `POST` | `https://openrouter.ai/api/v1/chat/completions` (`openrouter/free`) | Bearer user key | Optional OpenRouter study parts |
 
-Current CSP `connect-src` allows `'self'` and `https://openrouter.ai` only.
+`app.html` CSP `connect-src` explicitly allows `'self'`, OpenRouter, Google Generative Language and Groq API hosts; `index.html` remains self-only. Direct fetches use HTTPS, omit credentials/referrer, reject redirects and never proxy through Kyro.
 
 Rules for future providers:
 
@@ -564,3 +574,23 @@ The following are explicitly out of scope unless the project constraints change:
 - Framework-based component architecture.
 - Runtime CDN dependencies.
 - Analytics or behavioral tracking.
+
+
+## 14. User-approved multi-provider study processing
+
+This opt-in feature is implemented in native modules under `assets/js/study/` and a narrow `assets/js/legacy-study-bridge.js`. The default legacy OpenRouter generation flow remains available. Checking a study provider is an explicit destination choice; Gemini/Groq keys stay in tab memory, while the existing OpenRouter key retains its legacy `localStorage` behavior. Policy consent is version 3 and discloses direct provider requests and persistent local checkpoints.
+
+| Module | Responsibility |
+| :--- | :--- |
+| `study/plan.js` | Conservative token estimates, natural-boundary chunk plans, ≤17 assignments, output ownership, metadata validation and zero-request assembly |
+| `study/providers.js` | Allowlisted direct transports, bounded requests, cancellation, rolling quota/cooldown tracking, feedback headers and targeted context selection |
+| `study/store.js` | SHA-256 fingerprints and isolated `documind_study` IndexedDB jobs/index with transactional saves and deletion |
+| `study/engine.js` | Preflight, independent sequential provider queues, concurrency cap 3, checkpoint-before-request, resume and generated-output workloads |
+| `study/controls.js` | BYOK inputs, explicit enable switches, optional account limits, usage and saved session controls |
+| `legacy-study-bridge.js` | Consent, extraction/generation/chat compatibility, existing global lock and actual status panel integration |
+
+The catalog ceilings are engineering envelopes, not account guarantees. The Gemini 3.5 Flash-Lite and Groq GPT-OSS-20B identifiers/context metadata were cross-checked against the public [LiteLLM model catalog](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) on 2026-12-12. The implementation caps Groq output at 4,096, and uses a conservative 32k-input/8k-output envelope for the variable `openrouter/free` upstream. No provider probes are made; blank account limits mean unknown, not unlimited. Rolling 24-hour estimates, model context/output limits, actual response finish reasons and available rate-limit headers are tracked, but the app cannot promise provider availability or determine true billed token counts.
+
+Each request includes only its assigned owned range and small read-only neighbor context. Refinement responses carry compact metadata in the same response. Complete output, finish reason, metadata, fenced math/code and source numeric/formula preservation checks must pass before a part replaces its slot. Very large parts use AI-targeted additions keyed to exact owned source lines and retain the full original locally. Local assembly creates headings, TOC anchors, formula list and metadata-derived concept connections without extra AI requests. If a complete plan cannot fit, no request starts. Interrupted provider calls may still consume quota; a browser cannot continue running while closed.
+
+Generated study formats reuse refined parts, route as bounded provider workloads, and merge in order. Targeted questions use all refined parts when context permits, otherwise select relevant passages and label the limited context. `Clear All Data` clears the separate study database and its `documind_*` quota settings; session Discard removes a document and dependent outputs.
