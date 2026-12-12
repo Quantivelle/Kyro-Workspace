@@ -103,4 +103,24 @@ These checks cover important regression cases and page structure; they do not re
 
 ## License & trademarks
 
-The project code is available under the [Apache License 2.0](LICENSE); third-party components retain their own licenses. **Quantivelle**, **Kyro-Workspace** and the Quantivelle logo are trademarks of Quantivelle and are not granted by the code license. See the [trademark guidelines](trademarks.html).
+This project is licensed under Apache-2.0. Tool modules are independently authored; see [ATTRIBUTION.md](ATTRIBUTION.md) for attribution status and third-party notices. Third-party components retain their own licenses. **Quantivelle**, **Kyro-Workspace** and the Quantivelle logo are trademarks of Quantivelle and are not granted by the code license. See the [trademark guidelines](trademarks.html).
+
+## Multi-provider Study Pipeline
+
+The standalone [Study Pipeline](pipeline.html) accepts pasted or text-file study material, stores its part queue and results in IndexedDB, and exports a Markdown study document plus a small metadata-only JSON index. It uses direct browser-to-provider requests with user-owned credentials; keys are stored in browser `localStorage` under `kyro.openrouterKey`, `kyro.groqKey`, and `kyro.geminiKey`. The Groq reduced-mode override is `kyro.forceGroqReduced`. Treat this page as an experimental addition; provider model availability and free quotas are not guaranteed.
+
+### Rate limits change over time
+
+Free-tier quotas and model availability are provider-controlled and can change without notice. The pipeline's planned routing assumes the following reference limits and a Groq change on **2026-12-14**; check each provider's current console before running a large job:
+
+| Provider | Before 2026-12-14 | From 2026-12-14 |
+| --- | --- | --- |
+| OpenRouter `:free` | 20 RPM / 50 RPD (potentially 1,000 RPD after $10 credit) | unchanged |
+| Groq | 30 RPM / 1,000 RPD / 8,000 TPM | 10 RPM / 100 RPD / 8,000 TPM |
+| Gemini Flash-Lite | 15 RPM / 500 RPD / 250K TPM | unchanged |
+| Gemma | 30 RPM / 14,400 RPD | unchanged |
+| Slot routing | 2 OpenRouter / 5 Groq / 10 Gemini | 2 OpenRouter / 2 Groq / 13 Gemini-family |
+
+The 17-part maximum does not change at the date boundary. OpenRouter's free daily request allowance can be a sharp limit, and provider free-tier terms are not a service-level guarantee. The application never supplies keys; keep them private, monitor usage, and do not submit material you are not permitted to send to those providers.
+
+The tool modules are independently written and do not bundle third-party tool code. No specific MIT-licensed source project was identified in the build instructions; see [ATTRIBUTION.md](ATTRIBUTION.md). Browser clipboard, local file selection, and cross-origin website fetching depend on browser permissions and the target site's CORS policy. The web scraper's optional AllOrigins fallback is a third-party service and should not be used for sensitive URLs.
