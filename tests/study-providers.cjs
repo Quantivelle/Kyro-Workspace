@@ -76,6 +76,13 @@ test('incomplete responses and HTTP errors do not retry or replace content',asyn
   assert.ok(quota.profile('openrouter').until>Date.now());
 });
 
+test('oversized provider requests return an actionable size error without changing source',async()=>{
+  const quota=api.createQuota({getItem:()=>null,setItem:()=>{}});
+  await assert.rejects(api.send('groq','key',{system:'system',user:'source remains saved',output:100},new AbortController().signal,quota,async()=>
+    new Response(JSON.stringify({error:{message:'Request too long for selected model'}}),{status:400,headers:{'content-type':'application/json'}})
+  ),/Groq: request exceeded this model’s input limit.*source is still saved/);
+});
+
 test('chat context selection uses all content if it fits and labels targeted retrieval if not',()=>{
   const profiles=[{id:'groq',context:4000,output:4096,tpm:4000,dailyTokens:4000}];
   const parts=[{content:'Newton third law: action and reaction are equal. '.repeat(80),card:{concepts:['force'],headings:['Newton']}}];

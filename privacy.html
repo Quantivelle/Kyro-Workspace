@@ -43,7 +43,7 @@
             <h1>Privacy Policy</h1>
             <p class="lede"><strong>Kyro-Workspace is local-first.</strong> PDF files and saved notes stay in your browser; optional AI requests send selected text directly to providers you configure. There are no Kyro-Workspace servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
             <div class="meta-row">
-                <span class="hot">Policy v4 &middot; mandatory in-app consent</span>
+                <span class="hot">Policy v5 &middot; mandatory in-app consent</span>
                 <span>Effective 12 December 2026</span>
                 <span>Local-first &middot; zero server storage</span>
                 <span>Applies to: Kyro-Workspace web app &amp; landing page</span>
@@ -77,7 +77,7 @@
                 <div class="grid2">
                     <div class="mini">
                         <h3>Stored on your device</h3>
-                        <p>OpenRouter key &rarr; <code>localStorage</code><br>Study session keys &rarr; tab memory only<br>Notes &amp; study checkpoints &rarr; IndexedDB<br>Quota estimates and consent &rarr; <code>localStorage</code></p>
+                        <p>OpenRouter key &rarr; <code>localStorage</code><br>Gemini/Groq API keys &rarr; <code>localStorage</code><br>Notes &amp; study checkpoints &rarr; IndexedDB<br>Quota estimates and consent &rarr; <code>localStorage</code></p>
                     </div>
                     <div class="mini">
                         <h3>Sent from your device</h3>
@@ -98,7 +98,7 @@
                 <p>When you choose a generation or chat option, prompts, selected extracted text and relevant chat context go directly to the provider selected by your configured key(s): <strong>OpenRouter</strong>, <strong>Google Gemini</strong> and/or <strong>Groq</strong>. If provider keys are configured, the study pipeline automatically plans and routes assigned document text (including read-only context overlap), instructions and requested content to those providers. These requests use fresh per-request context; this does not control provider retention. Providers also receive normal connection data such as your IP address. Kyro-Workspace does not receive or log the requests. Provider model-list requests happen only when you refresh the list or start generation with a provider whose catalog has not yet been loaded in this tab. The matching API key is sent to that provider in a header; no PDF text is included in a catalog request.</p>
                 <ul>
                     <li>All providers are optional BYOK services. Entering a provider key is the explicit choice; the app automatically uses configured providers when you request generation; its request includes the part assigned to it and the read-only overlap shown in the app. No provider receives the other providers’ conversations.</li>
-                    <li>The OpenRouter key is stored in browser <code>localStorage</code>. Gemini and Groq keys are held in tab memory only and are cleared on reload or when you clear them. Keys are sent only to their matching provider for requests you start.</li>
+                    <li>The OpenRouter key is stored in browser <code>localStorage</code>. Gemini and Groq keys are stored there only after you choose “Save key on this device”; clear them in Settings or clear all site data. Browser storage is not encrypted and may be readable by someone with access to your browser profile. Keys are sent only to their matching provider for requests you start.</li>
                     <li>Provider access, pricing, model availability and quotas depend on your account and can change. Review Google, Groq and OpenRouter policies before sending sensitive content.</li>
                     <li>Viewing or searching saved sessions locally does not itself send content to a provider. Refreshing a model list or starting generation may send the matching API key directly to that provider to retrieve its model catalog; catalog requests do not contain PDF text.</li>
                 </ul>
@@ -111,7 +111,7 @@
                         </thead>
                         <tbody>
                             <tr><td>Extracted text, processed parts, metadata and outputs</td><td>Study checkpoints in browser IndexedDB until discarded or cleared; selected request context is sent directly to the provider selected by the configured key</td></tr>
-                            <tr><td>OpenRouter API key</td><td>Your browser&rsquo;s <code>localStorage</code>; Gemini and Groq keys are held in tab memory only</td></tr>
+                            <tr><td>OpenRouter API key</td><td>Your browser&rsquo;s <code>localStorage</code>; Gemini and Groq keys are saved there only after your explicit action</td></tr>
                             <tr><td>Study quota estimates and optional local limits</td><td>Your browser&rsquo;s <code>localStorage</code> (rolling estimates, not provider-authoritative)</td></tr>
                             <tr><td>Notes</td><td>Your browser&rsquo;s IndexedDB (on your device only)</td></tr>
                             <tr><td>Privacy consent record</td><td>Your browser&rsquo;s <code>localStorage</code> (on your device only)</td></tr>
@@ -155,7 +155,7 @@
                 <ul>
                     <li><strong>Delete study material:</strong> open Local study sessions and choose <strong>Discard</strong>, or use Settings &rarr; <strong>Clear All Data</strong> to remove checkpoints, generated outputs, local quota estimates, notes, keys and consent.</li>
                     <li><strong>Delete everything (browser-level):</strong> clear this site&rsquo;s data in your browser settings &mdash; that removes local IndexedDB and browser storage. It cannot delete provider-side records.</li>
-                    <li><strong>Remove provider keys:</strong> clear each provider key in Settings; Gemini and Groq keys are tab-memory only and disappear when the page reloads.</li>
+                    <li><strong>Remove provider keys:</strong> clear each provider key in Settings; Gemini and Groq keys are saved in browser localStorage after explicit save; clear them in Settings or clear all site data. Browser localStorage is not encrypted.</li>
                     <li><strong>Review consent again:</strong> Settings &rarr; Privacy &amp; Legal &rarr; Review &amp; Re-accept.</li>
                     <li><strong>Use it offline:</strong> local review works offline after loading; AI requests require the network and a provider key.</li>
                 </ul>
