@@ -17,11 +17,8 @@ test('provider settings expose live model catalog controls in Settings and onboa
   const controls=fs.readFileSync('assets/js/study/controls.js','utf8');
   const catalog=fs.readFileSync('assets/js/study/catalog.js','utf8');
   assert.match(controls,/Refresh model list/);
-  assert.match(controls,/Save key on this device/);
-  assert.match(controls,/storage\?\.setItem\(keyName\(id\),value\)/);
-  assert.match(controls,/storage\?\.getItem\(keyName\(id\)\)/);
-  assert.match(controls,/key\.value=memory\[id\]/);
-  assert.match(controls,/removeItem\(keyName\(id\)\)/);
+  assert.match(controls,/Use in this tab/);
+  assert.match(controls,/Key is not active until you select/);
   assert.match(controls,/Get a Google Gemini API key/);
   assert.match(controls,/Get a Groq API key/);
   assert.match(controls,/studyOnboardingProviders/);

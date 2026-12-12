@@ -2807,7 +2807,7 @@
                 <ul class="pc-points">
                     <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>Nothing is uploaded to us.</strong> Your notes and settings stay in this browser (IndexedDB + localStorage), on this device only.</span></li>
                     <li><span class="pc-arrow" aria-hidden="true">&rarr;</span><span><strong>AI requests send extracted text, your prompts and relevant chat context</strong> to the provider you choose (OpenRouter, Google Gemini or Groq). Model-list refreshes send your key to that provider for its catalog; catalog requests do not include your PDF text. Study sessions including extracted text are saved in this browser.</span></li>
-                    <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>API keys are stored in this browser&rsquo;s localStorage</strong> (Gemini and Groq only after you choose to save them). This storage is not encrypted; anyone with access to this browser profile may be able to read it. Keys are sent only to their matching provider for requests you start.</span></li>
+                    <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>Your API key stays on this device</strong> and is only used to authenticate requests you start.</span></li>
                     <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>No tracking. No cookies. No analytics. No telemetry.</strong></span></li>
                     <li><span class="pc-tick" aria-hidden="true">&#10003;</span><span><strong>You stay in control</strong> &mdash; delete everything anytime via your browser&rsquo;s site data, or reopen this consent from Settings.</span></li>
                 </ul>
@@ -2823,7 +2823,7 @@
                 <div class="pc-hint" id="pcAckHint">You must tick the box to continue &mdash; the app stays locked until you accept.</div>
             </div>
             <div class="pc-foot">
-                <div class="pc-meta">Policy v5 &middot; Effective 12 December 2026<br>Kyro-Workspace &mdash; local-first by design</div>
+                <div class="pc-meta">Policy v4 &middot; Effective 12 December 2026<br>Kyro-Workspace &mdash; local-first by design</div>
                 <div class="pc-cta">
                     <span class="pc-lock-note" id="pcLockNote">App locked until accepted</span>
                     <button type="button" class="pc-btn" id="pcAcceptBtn" disabled>Accept &amp; Continue</button>
@@ -2853,7 +2853,7 @@
             'use strict';
             var STORE_KEY = 'studymind_privacy_consent_v2';
             var LEGACY_KEYS = ['studymind_privacy_accepted'];
-            var POLICY_VERSION = 5;
+            var POLICY_VERSION = 4;
             var SIGNING_SALT = 'studymind::consent::v2';
             var CHECK_MS = 1000;
 
@@ -3643,7 +3643,7 @@
                         </svg>
                     </div>
                     <ul class="onb-checklist">
-                        <li><strong>Provider keys</strong> — all keys are stored in browser localStorage; Gemini/Groq keys are saved only when you choose “Save key on this device”. Browser storage is not encrypted. Each key is sent only to its matching provider when you generate.</li>
+                        <li><strong>Provider keys</strong> — OpenRouter uses localStorage; optional Gemini/Groq keys stay in tab memory. Each key is sent only to its matching provider when you generate.</li>
                         <li><strong>Notes</strong> — Saved in IndexedDB (browser database). Export as JSON anytime</li>
                         <li><strong>Model selection</strong> — Refresh provider catalogs in Settings or here. OpenRouter models are filtered to zero-priced entries; Gemini and Groq show models available to your key. Free-tier access depends on your account and region.</li>
                         <li><strong>Replay Guide</strong> — Click "Show Welcome Again" in Settings to replay this guide</li>
@@ -3655,7 +3655,7 @@
                 <section class="onb-step" data-step="12" aria-label="Connect your AI key">
                     <div class="onb-api">
                         <div class="onb-api-head"><h3>Connect your AI</h3><span class="onb-api-badge" id="onbKeyBadge" style="display:none">Saved ✓</span></div>
-                        <p class="onb-api-desc">Add an OpenRouter key for the existing generator, and optional Google Gemini or Groq keys for automatic multi-provider study generation. Each provider key is sent only to that provider. Gemini and Groq keys are saved in browser localStorage only after you choose “Save key on this device”; clear them in Settings. Browser storage is not encrypted. Configure and change models in <strong>Settings</strong> anytime.</p>
+                        <p class="onb-api-desc">Add an OpenRouter key for the existing generator, and optional Google Gemini or Groq keys for automatic multi-provider study generation. Each provider key is sent only to that provider. Gemini and Groq keys stay in tab memory and are cleared when you reload. Configure and change models in <strong>Settings</strong> anytime.</p>
                         <label for="onbApiInput" style="font-size:0.68rem;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:var(--tx1);display:block;margin-bottom:0.3rem">API Key</label>
                         <div class="onb-input-row">
                             <div class="onb-input-wrap"><input id="onbApiInput" class="onb-input" type="password" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" aria-describedby="onbApiHelp"><button class="onb-eye" id="onbEye" type="button" aria-label="Show API key"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button></div>
@@ -3666,7 +3666,7 @@
                         <div class="onb-acc" id="onbAcc"><button class="onb-acc-btn" type="button" aria-expanded="false" aria-controls="onbAccBody">How to get your OpenRouter API key <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg></button><div class="onb-acc-body" id="onbAccBody"><ol><li><strong>Open</strong> <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color:var(--tx1);font-weight:600">openrouter.ai/keys</a> and sign in.</li><li><strong>Create a key</strong>, copy it and paste it above.</li></ol><div class="onb-acc-note"><strong>Private &amp; local:</strong> The OpenRouter key is saved in this browser and sent directly only to OpenRouter.</div></div></div>
                         <div class="study study__onboarding" style="margin-top:.8rem">
                             <strong>Optional Gemini and Groq providers</strong>
-                            <p class="study__hint">Add either key and choose a model. Once configured, your existing Generate, Quiz, Q&amp;A and Study Pack options use the selected available providers automatically. Gemini and Groq keys are saved locally after you choose “Save key on this device”; browser storage is not encrypted. OpenRouter is configured above.</p>
+                            <p class="study__hint">Add either key and choose a model. Once configured, your existing Generate, Quiz, Q&amp;A and Study Pack options use the selected available providers automatically. Keys stay in tab memory only. OpenRouter is configured above.</p>
                             <div id="studyOnboardingProviders"></div>
                         </div>
                     </div>
@@ -3720,8 +3720,8 @@
             <div class="settings-list">
                 <details class="study" id="studySettings" hidden>
                     <summary>Multi-provider processing</summary>
-                    <p>Providers with a saved key are used automatically whenever you choose a generation option. No separate processing button or mode switch is required. Text and results stay in IndexedDB until discarded.</p>
-                    <p class="study__hint">Gemini and Groq keys are saved in browser localStorage after an explicit save; clear them here anytime. Browser storage is not encrypted. OpenRouter uses the saved key below. Set optional limits from your account dashboard. Blank means unknown, not unlimited.</p>
+                    <p>Providers with a saved-in-this-tab key are used automatically whenever you choose a generation option. No separate processing button or mode switch is required. Text and results stay in IndexedDB until discarded.</p>
+                    <p class="study__hint">Gemini and Groq keys stay in memory until cleared or reloaded. OpenRouter uses the saved key below. Set optional limits from your account dashboard. Blank means unknown, not unlimited.</p>
                     <div id="studyProviders"></div>
                 </details>
                 <div class="settings-item">
@@ -3760,7 +3760,7 @@
                     <div class="settings-item-value" id="privacyConsentStatus">Checking consent status...</div>
                     <ul class="settings-privacy-facts">
                         <li><strong>Leaves this device:</strong> AI requests send selected text to the provider you choose. Refreshing model lists sends the matching key to that provider; it does not include PDF text.</li>
-                        <li><strong>Stored locally:</strong> OpenRouter, Gemini and Groq keys and quota estimates &rarr; localStorage; notes and resumable study sessions &rarr; IndexedDB. Gemini/Groq keys require explicit save and can be cleared in Settings.</li>
+                        <li><strong>Stored locally:</strong> OpenRouter key and quota estimates &rarr; localStorage; notes and resumable study sessions &rarr; IndexedDB; Gemini/Groq keys &rarr; tab memory only.</li>
                         <li><strong>Never collected:</strong> no tracking, no analytics, no accounts, no Kyro-Workspace servers.</li>
                     </ul>
                     <div class="settings-item-actions">

@@ -2,7 +2,7 @@
 
 > Kyro-Workspace is a free, local-first AI study workspace that turns suitable English PDF documents into summaries, study notes, quizzes, flashcards, plain-English explanations and learning paths.
 
-Kyro-Workspace runs entirely in the browser. Users add PDF files, text is extracted locally with pdf.js, and existing generation options automatically route through configured OpenRouter, Gemini and Groq providers. Each provider receives only its assigned document parts and read-only overlap. There are no accounts, application servers or tracking. Study checkpoints persist in IndexedDB; provider keys use browser localStorage, with Gemini/Groq keys saved only after explicit user action. Browser storage is not encrypted.
+Kyro-Workspace runs entirely in the browser. Users add PDF files, text is extracted locally with pdf.js, and text is normally sent to OpenRouter for generation. The optional BYOK study workspace can send owned document parts, read-only overlap and prompts to the Google Gemini, Groq and OpenRouter providers for which the user configured a key; any configured providers are routed automatically from existing generation options. There are no accounts, application servers or tracking. Study checkpoints persist in IndexedDB; the OpenRouter key is in localStorage and Gemini/Groq keys are tab-memory only.
 
 Website: https://quantivelle.github.io/Kyro-Workspace/
 Source: https://github.com/Quantivelle/Kyro-Workspace
@@ -23,10 +23,10 @@ Source: https://github.com/Quantivelle/Kyro-Workspace
 - Quiz generation with MCQ, true/false, fill-in-the-blank, case study and HOTS questions
 - Flashcards with active recall, revision and exam-brainstorm modes
 - Saved notes with folders, tags, search and bulk actions
-- Local storage: provider keys and quota estimates in localStorage; study checkpoints and notes in IndexedDB. Gemini/Groq keys require explicit save and can be cleared in Settings.
+- Local storage: OpenRouter key and quota estimates in localStorage; study checkpoints and notes in IndexedDB; Gemini and Groq keys are tab-memory only
 - Automatic lite mode on slow networks and low-end devices
 - Self-hosted fonts and vendored libraries, with no CDN requests at runtime
 
 ## Audience
 
-Students, teachers, researchers and professionals who read long PDFs and want revision material without uploading their PDF files. AI requests send selected text directly to the providers whose keys are configured.
+Students, teachers, researchers and professionals who read long PDFs and want revision material without uploading their PDF files. AI requests send selected text to OpenRouter or only the providers explicitly enabled in study settings.

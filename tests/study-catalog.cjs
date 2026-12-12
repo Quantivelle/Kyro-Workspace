@@ -35,7 +35,6 @@ test('Groq catalog filters inactive and non-text models available to the key',as
   ]}),{status:200}));
   assert.deepEqual(rows.map(item=>item.id),['openai/gpt-oss-20b','qwen/qwen3-32b']);
   assert.equal(rows[0].output,16384);
-  assert.ok(rows.every(item=>item.target<=1500),'Groq part size is conservatively capped');
   assert.match(rows[0].availability,/verify current free-tier/);
 });
 

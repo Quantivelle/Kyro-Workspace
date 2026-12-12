@@ -61,7 +61,7 @@ export async function fetchCatalog(id,key,transport=fetch,signal) {
                 !excluded.test(item.id) && number(item.context_window,0)>0)
                 .map(item=>({id:item.id,name:item.id,context:number(item.context_window,32768),
                     output:number(item.max_completion_tokens||item.max_output_tokens,4096),
-                    target:Math.min(1500,number(item.context_window,32768)),freeTierEligible:false,
+                    target:Math.min(12000,number(item.context_window,32768)),freeTierEligible:false,
                     availability:'Available to this key; verify current free-tier eligibility, rate limits and billing in your Groq account.'}));
         } else {
             models=rows.filter(item=>typeof item.id==='string' && /:free$/i.test(item.id) &&

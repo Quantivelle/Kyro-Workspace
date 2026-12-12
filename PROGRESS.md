@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — provider request sizing and persistent Gemini/Groq key settings were updated (see §15)
+> **Application code changed in this update:** Yes — added the approved opt-in multi-provider study pipeline, local IndexedDB checkpoints, quota tracking, consent disclosure, and tests (see §14)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -420,7 +420,7 @@ Follow-up after the first pass: the remaining stutter was not in one place but i
 
 ## 14. 2026-12-12 — Approved multi-provider study pipeline
 
-Built the browser-only provider-aware study pipeline and integrated it with the existing generation choices. Provider keys determine destinations; the user does not need a separate study-mode switch. OpenRouter remains available as a configured provider.
+Built the user-approved browser-only implementation on the current branch. Multi-provider processing is opt-in; the existing OpenRouter flow stays as the default and generation buttons enter the new path only after the user enables the study workspace.
 
 - Added native ES modules for conservative token planning, paragraph/heading boundaries and Markdown table/code/display-math protection; contiguous owned ranges never exceed 17 assignments. Plans preflight input, output and optional account budgets before any request; impossible documents fail without truncation.
 - Added direct, allowlisted Gemini Flash-Lite, Groq GPT-OSS 20B and OpenRouter `openrouter/free` transports. Each part receives fresh instructions and owned text plus read-only context; queues are sequential per provider and parallel across providers, with a global max of three. No routine probes, streaming or automatic AI retries in this workflow.
@@ -430,12 +430,4 @@ Built the browser-only provider-aware study pipeline and integrated it with the 
 - Model IDs and context ceilings were cross-checked against the LiteLLM public catalog on 2026-12-12. Account-specific quotas, real API credentials, model availability by region and live provider calls remain unverified; no provider probes were sent.
 - Added dedicated study pipeline and provider tests. Browser smoke-test attempt was blocked because the bundled Chromium executable cannot launch in this container (`libnspr4.so` unavailable); no browser rendering or live-provider acceptance test has completed.
 
-**Final verification at initial implementation:** `node --test tests/*.cjs` → 77 passed, 0 failed; browser rendering and live provider requests were not verified.
-
-## 15. 2026-12-12 — Groq request sizing and persistent provider keys
-
-- Reduced the live Groq model part target to at most 1,500 estimated tokens to avoid oversized prompts; provider responses that still report a context/request-size issue now show actionable guidance and leave the saved source intact.
-- Gemini and Groq API keys can be explicitly saved to browser `localStorage`, are restored into Settings/onboarding on reload, and are removed by their Clear controls or Clear All Data. Policy consent was bumped to v5 and now discloses that browser storage is not encrypted.
-- Updated privacy, onboarding, README, architecture, and `llms.txt` storage disclosures; added tests for key persistence wiring, Groq sizing, and actionable oversize errors.
-
-**Verification:** `node --test tests/*.cjs` → 86 passed, 0 failed; study modules and bridge pass `node --check`; `git diff --check` is clean. No live Groq request was made, so provider-specific size behavior remains unverified in a real account.
+**Final verification:** `node --test tests/*.cjs` → 77 passed, 0 failed; all five new ES modules and the study bridge pass `node --check`; `git diff --check` is clean. The IndexedDB store was exercised against temporary `fake-indexeddb` (save/list/remove passed). Browser rendering remains unverified: the bundled headless Chromium cannot start here because `libnspr4.so` is missing. No live provider requests or credential-based model checks were made.

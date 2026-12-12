@@ -138,15 +138,7 @@ export async function send(id,key,request,signal,quota,transport=fetch) {
         });
         quota.feedback(id,response);
         if (!response.ok) {
-            let detail='';
-            try {
-                const raw=(await response.clone().text()).slice(0,2000);
-                detail=raw;
-                try {const body=JSON.parse(raw);detail=String(body?.error?.message||body?.message||raw);} catch {}
-            } catch {}
-            if(response.status===413||/request.{0,40}(?:too long|too large)|context length|maximum context|input tokens.{0,30}(?:limit|exceed)/i.test(detail))
-                throw new StudyError(`${p.name}: request exceeded this model’s input limit. The source is still saved; try fewer pages or another available model.`);
-            const action=({401:'Check the API key in Settings.',403:'Check key permissions and model access.',429:'Rate limited. Resume after the provider resets.',400:'Check model and request size.',404:'Model unavailable.'})[response.status];
+            const action=({401:'Check the API key in Settings.',403:'Check key permissions and model access.',429:'Rate limited. Resume after the provider resets.',400:'Check model and request size.',404:'Model unavailable.',413:'Request too large.'})[response.status];
             throw new StudyError(`${p.name}: ${action||'Service unavailable. Resume later.'}`);
         }
         const choice=(await response.json()).choices?.[0];

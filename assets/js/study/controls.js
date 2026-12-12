@@ -4,9 +4,7 @@ import {fetchCatalog,getCatalog,getDefault,saveSelectedModel,selectedModel} from
 
 export function controls(doc,storage,quota,routerKey,change) {
     const byId=id=>doc.getElementById(id);
-    const keyName=id=>`documind_study_${id}_api_key`;
-    function loadKey(id) {try{return storage?.getItem(keyName(id))?.trim()||'';}catch{return '';}}
-    const memory={gemini:loadKey('gemini'),groq:loadKey('groq')},fields={};
+    const memory={gemini:'',groq:''},fields={};
     function el(tag,text='',style='') {
         const node=doc.createElement(tag);
         if(text) node.textContent=text;
@@ -57,27 +55,25 @@ export function controls(doc,storage,quota,routerKey,change) {
         let key=null,toggle=null;
         if(id!=='openrouter') {
             const row=el('div','','row');
-            key=el('input','','field');key.type='password';key.autocomplete='off';key.spellcheck=false;key.value=memory[id];
+            key=el('input','','field');key.type='password';key.autocomplete='off';key.spellcheck=false;
             key.placeholder=`Paste ${label(id)} API key`;key.setAttribute('aria-label',key.placeholder);
             toggle=action('Show',()=>{key.type=key.type==='password'?'text':'password';toggle.textContent=key.type==='password'?'Show':'Hide';toggle.setAttribute('aria-label',toggle.textContent+' '+label(id)+' key');});
             toggle.setAttribute('aria-label','Show '+label(id)+' key');
-            const save=action('Save key on this device',()=>{
+            const save=action('Use in this tab',()=>{
                 const value=key.value.trim();
                 if(!value){status.textContent=`Paste your ${label(id)} key first.`;key.focus();return;}
-                let saved=false;
-                try{storage?.setItem(keyName(id),value);saved=storage?.getItem(keyName(id))===value;}catch{}
                 memory[id]=value;
-                for(const field of fields[id]||[]){if(field.key)field.key.value=value;field.model.disabled=false;field.status.textContent=saved?'Key saved in this browser. Refresh the model list to verify availability.':'Key active for this tab; browser storage was unavailable.';}
+                for(const field of fields[id]||[]){if(field.key)field.key.value=value;field.model.disabled=false;field.status.textContent='Key is active in tab memory. Refresh its model list to verify availability.';}
                 change();
             });
-            const clear=action('Clear',()=>{memory[id]='';try{storage?.removeItem(keyName(id));}catch{}for(const field of fields[id]||[]){if(field.key){field.key.value='';field.key.type='password';field.toggle.textContent='Show';}field.model.disabled=true;field.status.textContent='Key cleared from this browser and tab memory.';}change();});
-            key.addEventListener('input',()=>{if(key.value.trim()!==memory[id])status.textContent='Unsaved key change. Select “Save key on this device” to use it.';});
+            const clear=action('Clear',()=>{memory[id]='';for(const field of fields[id]||[]){if(field.key){field.key.value='';field.key.type='password';field.toggle.textContent='Show';}field.model.disabled=true;field.status.textContent='Key cleared from tab memory.';}change();});
+            key.addEventListener('input',()=>{if(!memory[id])status.textContent='Key is not active until you select “Use in this tab”.';});
             row.append(key,toggle,save,clear);group.append(row);
             const help=el('p','','hint');
             const link=el('a',id==='gemini'?'Get a Google Gemini API key':'Get a Groq API key');
             link.href=id==='gemini'?'https://aistudio.google.com/app/apikey':'https://console.groq.com/keys';
             link.target='_blank';link.rel='noopener noreferrer';
-            help.append(link,doc.createTextNode(' · Saved in this browser’s localStorage until cleared.'));group.append(help);
+            help.append(link,doc.createTextNode(' · Keys stay in this tab only.'));group.append(help);
         }
         const select=el('select','','field');select.setAttribute('aria-label',`${label(id)} model`);
         select.disabled=id==='openrouter'?!routerKey():!memory[id];

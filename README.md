@@ -48,14 +48,14 @@ Provider pricing, access and quotas vary by account and can change. Kyro uses co
 
 1. **Extract locally.** pdf.js reads your PDF in the browser. The PDF file itself is not uploaded by Kyro-Workspace.
 2. **Generate from the existing controls.** When provider keys are configured, generation options automatically use the study pipeline: it plans up to 17 owned parts, sends each only to its assigned provider (Gemini, Groq or OpenRouter), then merges locally with zero AI merge calls. If the full document does not fit available input/output budgets, planning stops before requests begin.
-3. **Read and save.** Extraction, planning, validation, deterministic merging and reusable checkpoints stay in the browser. Study content is saved in IndexedDB until discarded or cleared; provider quota estimates are local. Gemini, Groq and OpenRouter keys are stored in browser localStorage; Gemini/Groq keys are saved only after you choose “Save key on this device”.
+3. **Read and save.** Extraction, planning, validation, deterministic merging and reusable checkpoints stay in the browser. Study content is saved in IndexedDB until discarded or cleared; provider quota estimates are local. Gemini/Groq keys are kept in tab memory; the OpenRouter key uses localStorage.
 
 An internet connection is required to load the hosted site and use AI generation. Once the page is loaded, you can review local content without an AI connection; offline loading after a reload is not guaranteed.
 
 ## Privacy & security
 
 - PDF binaries are processed locally; extracted text, prompts and contextual overlap are sent directly to the specific provider whose key you configured. Providers apply their own retention policies.
-- All provider keys are stored in browser localStorage. Gemini and Groq keys are saved only after explicit action and can be cleared in Settings. Browser storage is not encrypted; use a trusted device.
+- OpenRouter keys are stored in localStorage; Gemini and Groq keys stay in tab memory and are cleared on reload.
 - Study checkpoints, original extracted text, refined parts, metadata and outputs are stored in IndexedDB. Discard sessions or use **Settings → Clear All Data** to remove local copies and quota estimates; this cannot erase provider-side records.
 - The app uses DOMPurify to sanitize rendered content and a Content Security Policy to restrict resource loading. No application-level analytics are included.
 - Model lists are fetched directly from the selected provider only when refreshed or needed for a generation; catalog requests do not include PDF text. Hosting and external services receive normal network information, such as your IP address.
