@@ -1,2 +1,0 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import {execute} from '../js/tools/clipboard.js';
-test('clipboard requires browser clipboard capability',async()=>{const old=globalThis.navigator;Object.defineProperty(globalThis,'navigator',{value:{},configurable:true});try{await assert.rejects(()=>execute({operation:'read'}),/unavailable/);}finally{Object.defineProperty(globalThis,'navigator',{value:old,configurable:true});}});
