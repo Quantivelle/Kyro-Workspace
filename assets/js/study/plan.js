@@ -131,29 +131,75 @@ function additions(original, body) {
     return lines.map((s,i)=>notes.has(i)?`${s}\n\n${notes.get(i)}\n`:s).join('\n');
 }
 
-export function validate(job, part, raw) {
-    try {
-        const text=raw.trim().replace(/^```(?:json|markdown)?\s*\n([\s\S]*)\n```$/i,'$1');
-        const split=text.indexOf('\n');
-        const card=JSON.parse(text.slice(0,split));
-        let content=text.slice(split+1).trim();
-        if (split<1 || !content || card.part!==job.parts.indexOf(part)+1 ||
-            !['title','introduction','summary'].every(k=>typeof card[k]==='string' && card[k].trim() && card[k].length<=(k==='title'?200:2400)) ||
-            !['headings','concepts','prerequisites','key_formulas'].every(k=>Array.isArray(card[k]) && card[k].length<=100 && card[k].every(s=>typeof s==='string' && s.length<=1000)) ||
-            (content.match(/^```/gm)||[]).length%2 || (content.match(/\$\$/g)||[]).length%2) throw new Error();
-        const original=main(job.source,part);
-        if (part.annotate) content=additions(original,content);
-        else if (!job.task) {
-            const source=original.replace(/^--- (Page|File) .*---$/gm,'');
-            const numbers=new Set(content.match(/\d+(?:\.\d+)?/g));
-            const compact=content.replace(/\s/g,'');
-            if (content.length<source.length*.65 || (source.match(/\d+(?:\.\d+)?/g)||[]).some(n=>!numbers.has(n)) ||
-                (source.match(/\S+\s*[=≈≤≥]\s*\S+/g)||[]).some(f=>!compact.includes(f.replace(/\s/g,'')))) throw new Error();
+function parseCard(raw,expected) {
+    const text=String(raw||'').replace(/^\uFEFF/,'').trim();
+    let attempts=0;
+    for(let i=0;i<text.length && attempts<40;i++) {
+        if(text[i]!=='{')continue;
+        attempts++;
+        let depth=0,quoted=false,escape=false,end=-1;
+        for(let j=i;j<text.length;j++) {
+            const ch=text[j];
+            if(quoted){if(escape)escape=false;else if(ch==='\\')escape=true;else if(ch==='"')quoted=false;continue;}
+            if(ch==='"'){quoted=true;continue;}
+            if(ch==='{')depth++;
+            else if(ch==='}'&&--depth===0){end=j+1;break;}
         }
-        return {content,card,status:'done'};
-    } catch {
-        throw new StudyError(`Part ${job.parts.indexOf(part)+1} failed the format or preservation check. Original kept.`);
+        if(end<0)continue;
+        try {
+            const card=JSON.parse(text.slice(i,end));
+            if(Number(card.part)!==expected)continue;
+            const body=typeof card.content==='string'?card.content:text.slice(0,i)+'\n'+text.slice(end);
+            return {card,body:body.trim()};
+        } catch {}
+        i=Math.max(i,end-1);
     }
+    return null;
+}
+
+function localCard(source,number) {
+    const lines=source.split('\n').map(line=>line.trim()).filter(line=>line&&!/^--- (?:Page|File)\b/i.test(line));
+    const headings=lines.filter(line=>/^#{1,5}\s+/.test(line)).map(line=>line.replace(/^#{1,5}\s+/, '').slice(0,180)).slice(0,50);
+    const first=headings[0]||lines.find(line=>/[A-Za-z]{3,}/.test(line))||`Study section ${number}`;
+    const formulas=[...new Set((source.match(/(?:\$\$?[\s\S]{1,180}?\$\$?|\\\([\s\S]{1,180}?\\\)|[^\n]{0,100}(?:=|≈|≤|≥|∝)[^\n]{0,100})/g)||[]).map(s=>s.trim()).filter(Boolean))].slice(0,40);
+    return {part:number,title:first.replace(/^\W+|\W+$/g,'').slice(0,180)||`Study section ${number}`,
+        introduction:'Original extracted text is preserved for this section.',headings,concepts:headings.slice(0,30),prerequisites:[],key_formulas:formulas,
+        summary:lines.slice(0,5).join(' ').slice(0,800)||`Original source for study section ${number}.`};
+}
+
+function preserved(job,part,reason) {
+    const original=main(job.source,part),number=job.parts.indexOf(part)+1;
+    return {content:original,card:localCard(original,number),status:'done',quality:'original',warning:reason};
+}
+
+function validCard(card,expected) {
+    return Number(card.part)===expected &&
+        ['title','introduction','summary'].every(k=>typeof card[k]==='string'&&card[k].trim()&&card[k].length<=(k==='title'?200:2400))&&
+        ['headings','concepts','prerequisites','key_formulas'].every(k=>Array.isArray(card[k])&&card[k].length<=100&&card[k].every(s=>typeof s==='string'&&s.length<=1000));
+}
+
+export function validate(job,part,raw) {
+    const number=job.parts.indexOf(part)+1,original=main(job.source,part);
+    const parsed=parseCard(raw,number);
+    if(!parsed||!validCard(parsed.card,number))return preserved(job,part,'Response metadata was not valid. Original text kept.');
+    let content=parsed.body.replace(/^\s*(?:---\s*)?(?:REFINED CONTENT|CONTENT|OWNED OUTPUT)\s*(?:---)?\s*/i,'').trim();
+    content=content.replace(/^```(?:markdown|md|text)\s*\n([\s\S]*?)\n```$/i,'$1').trim();
+    if(!content||(content.match(/^```/gm)||[]).length%2||(content.match(/\$\$/g)||[]).length%2)
+        return preserved(job,part,'Response body was empty or incomplete. Original text kept.');
+    if(part.annotate) {
+        try{content=additions(original,content);}catch{return preserved(job,part,'Study additions did not match the source safely. Original text kept.');}
+    } else if(!job.task) {
+        const source=original.replace(/^--- (Page|File) .*---$/gm,'');
+        const checkText=source.replace(/^\s*(?:Page|File)\s+\d+\s*$/gim,'');
+        const numbers=new Set(content.match(/\d+(?:\.\d+)?/g));
+        const compact=content.replace(/[\s$\\{}]/g,'');
+        const missingNumber=(checkText.match(/\d+(?:\.\d+)?/g)||[]).some(value=>!numbers.has(value));
+        const missingFormula=(checkText.match(/[^\n]{0,100}(?:=|≈|≤|≥|∝)[^\n]{0,100}/g)||[])
+            .some(formula=>formula.replace(/[\s$\\{}]/g,'').length>2&&!compact.includes(formula.replace(/[\s$\\{}]/g,'')));
+        if(content.length<source.length*.65||missingNumber||missingFormula)
+            return preserved(job,part,'Response did not pass source-preservation checks. Original text kept.');
+    }
+    return {content,card:parsed.card,status:'done',quality:'refined'};
 }
 
 export function assemble(job) {

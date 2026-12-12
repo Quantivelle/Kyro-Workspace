@@ -16,7 +16,7 @@
     <meta property="og:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Privacy Policy — Kyro-Workspace">
-    <meta name="twitter:description" content="Local study checkpoints stay in your browser. Optional AI requests send selected text directly to enabled providers.">
+    <meta name="twitter:description" content="Local study checkpoints stay in your browser. Optional AI requests send selected text directly to providers you configure.">
     <meta name="twitter:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
     <meta name="theme-color" content="#171e19">
     <link rel="icon" type="image/png" href="Branding/favicon.png">
@@ -41,9 +41,9 @@
         <section class="hero">
             <span class="eyebrow">Legal &middot; Privacy</span>
             <h1>Privacy Policy</h1>
-            <p class="lede"><strong>Kyro-Workspace is local-first.</strong> PDF files and saved notes stay in your browser; optional AI requests send selected text directly to enabled providers. There are no Kyro-Workspace servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
+            <p class="lede"><strong>Kyro-Workspace is local-first.</strong> PDF files and saved notes stay in your browser; optional AI requests send selected text directly to providers you configure. There are no Kyro-Workspace servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
             <div class="meta-row">
-                <span class="hot">Policy v3 &middot; mandatory in-app consent</span>
+                <span class="hot">Policy v4 &middot; mandatory in-app consent</span>
                 <span>Effective 12 December 2026</span>
                 <span>Local-first &middot; zero server storage</span>
                 <span>Applies to: Kyro-Workspace web app &amp; landing page</span>
@@ -71,8 +71,8 @@
             <article class="doc">
                 <h2 id="summary">The short version</h2>
                 <div class="callout">
-                    <p><span class="co-title">Kyro-Workspace has no backend.</span>It does not receive or store your documents or study outputs on its own servers. Your browser stores checkpoints locally; enabled AI providers receive the requests you choose to send.</p>
-                    <p>For existing AI features, extracted text, prompts and relevant chat context are sent directly to OpenRouter. The optional study workspace can send owned text, contextual overlap, study instructions and questions directly to Google Gemini, Groq and/or OpenRouter, but only to providers you enable. Each provider handles requests under its own policies; Kyro-Workspace itself never receives this data.</p>
+                    <p><span class="co-title">Kyro-Workspace has no backend.</span>It does not receive or store your documents or study outputs on its own servers. Your browser stores checkpoints locally; providers for which you configure a key receive the requests you choose to send.</p>
+                    <p>When you choose an AI generation option, extracted text, prompts and relevant chat context go directly to the provider selected by your configured key(s): OpenRouter, Google Gemini and/or Groq. Configured providers may be used automatically for generation; each handles requests under its own policies, and Kyro-Workspace itself never receives this data.</p>
                 </div>
                 <div class="grid2">
                     <div class="mini">
@@ -81,7 +81,7 @@
                     </div>
                     <div class="mini">
                         <h3>Sent from your device</h3>
-                        <p>Selected text, prompts and relevant chat context &rarr; OpenRouter; optional study jobs &rarr; only providers enabled in Settings, with your keys.</p>
+                        <p>Selected text, prompts and relevant chat context &rarr; the provider selected by your configured key(s); automatic multi-provider jobs &rarr; only providers with keys configured in Settings or onboarding, with your keys.</p>
                     </div>
                     <div class="mini">
                         <h3>Never collected</h3>
@@ -95,12 +95,12 @@
                 <p>Because there is no Kyro-Workspace server in the middle, there is no Kyro-Workspace database that could be breached, sold or synced. Study material remains in your browser unless you send selected content to a provider.</p>
 
                 <h2 id="leaves">What leaves your device</h2>
-                <p>The existing generation and chat features send their prompts, selected extracted text and relevant chat context directly to <strong>OpenRouter</strong> with your OpenRouter key. The optional Multi-provider processing mode sends assigned document text (including read-only context overlap), instructions and requested study content directly to each provider whose checkbox you enable: <strong>Google Gemini</strong>, <strong>Groq</strong> and/or <strong>OpenRouter</strong>. These requests use fresh per-request context; this does not control provider retention. Providers also receive normal connection data such as your IP address. Kyro-Workspace does not receive or log the requests. OpenRouter model-catalog requests may occur independently.</p>
+                <p>When you choose a generation or chat option, prompts, selected extracted text and relevant chat context go directly to the provider selected by your configured key(s): <strong>OpenRouter</strong>, <strong>Google Gemini</strong> and/or <strong>Groq</strong>. If provider keys are configured, the study pipeline automatically plans and routes assigned document text (including read-only context overlap), instructions and requested content to those providers. These requests use fresh per-request context; this does not control provider retention. Providers also receive normal connection data such as your IP address. Kyro-Workspace does not receive or log the requests. Provider model-list requests happen only when you refresh the list or start generation with a provider whose catalog has not yet been loaded in this tab. The matching API key is sent to that provider in a header; no PDF text is included in a catalog request.</p>
                 <ul>
-                    <li>All providers are optional BYOK services. Enabling a provider is an explicit choice; its request includes the part assigned to it and the read-only overlap shown in the app. No provider receives the other providers’ conversations.</li>
+                    <li>All providers are optional BYOK services. Entering a provider key is the explicit choice; the app automatically uses configured providers when you request generation; its request includes the part assigned to it and the read-only overlap shown in the app. No provider receives the other providers’ conversations.</li>
                     <li>The OpenRouter key is stored in browser <code>localStorage</code>. Gemini and Groq keys are held in tab memory only and are cleared on reload or when you clear them. Keys are sent only to their matching provider for requests you start.</li>
                     <li>Provider access, pricing, model availability and quotas depend on your account and can change. Review Google, Groq and OpenRouter policies before sending sensitive content.</li>
-                    <li>Viewing or searching saved sessions locally does not itself send content to a provider. The app can request the OpenRouter model catalog independently.</li>
+                    <li>Viewing or searching saved sessions locally does not itself send content to a provider. Refreshing a model list or starting generation may send the matching API key directly to that provider to retrieve its model catalog; catalog requests do not contain PDF text.</li>
                 </ul>
 
                 <h2 id="storage">Where your data is stored</h2>
@@ -110,7 +110,7 @@
                             <tr><th>Data</th><th>Storage location</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td>Extracted text, processed parts, metadata and outputs</td><td>Study checkpoints in browser IndexedDB until discarded or cleared; selected request context is sent directly to the enabled provider</td></tr>
+                            <tr><td>Extracted text, processed parts, metadata and outputs</td><td>Study checkpoints in browser IndexedDB until discarded or cleared; selected request context is sent directly to the provider selected by the configured key</td></tr>
                             <tr><td>OpenRouter API key</td><td>Your browser&rsquo;s <code>localStorage</code>; Gemini and Groq keys are held in tab memory only</td></tr>
                             <tr><td>Study quota estimates and optional local limits</td><td>Your browser&rsquo;s <code>localStorage</code> (rolling estimates, not provider-authoritative)</td></tr>
                             <tr><td>Notes</td><td>Your browser&rsquo;s IndexedDB (on your device only)</td></tr>

@@ -10,7 +10,7 @@
 
 [Open the live site](https://quantivelle.github.io/Kyro-Workspace/) · [How it works](#how-it-works) · [Run locally](#run-locally) · [Privacy](#privacy--security)
 
-<sub>No Kyro account · Local PDF extraction · Optional multi-provider BYOK</sub>
+<sub>No Kyro account · Local PDF extraction · Choose your AI provider keys</sub>
 
 </div>
 
@@ -39,26 +39,26 @@ Kyro-Workspace is a browser-based learning tool for working with PDF text. Add a
 
 1. Open the [live site](https://quantivelle.github.io/Kyro-Workspace/) and select **Launch Tool**.
 2. Review the privacy notice and add one or more PDFs.
-3. For existing AI features, add your [OpenRouter API key](https://openrouter.ai/keys). The optional **Multi-provider processing** setting also supports your own Google Gemini and Groq keys; enable only the providers you want to receive document text.
-4. Extract the document text. In the study panel, select **Refine & open notes** to create reusable local study material; you can then resume or reopen it.
+3. Add the key(s) for providers you want to use: [OpenRouter](https://openrouter.ai/keys), Google Gemini or Groq. Enter them in Settings or the onboarding slides and refresh each model list.
+4. Extract the document. Then use the existing Summary, Q&A, Notes, Quiz, Simplify or Study Pack generation controls. Configured providers are routed automatically; no separate processing mode or button is needed.
 
 Provider pricing, access and quotas vary by account and can change. Kyro uses conservative model envelopes, local rolling quota estimates and optional user-entered account limits; these are not live guarantees. Check provider pricing and limits before use.
 
 ## How it works
 
 1. **Extract locally.** pdf.js reads your PDF in the browser. The PDF file itself is not uploaded by Kyro-Workspace.
-2. **Choose your provider.** Legacy generation sends selected text to OpenRouter. The optional study pipeline plans up to 17 owned parts, sends each only to its assigned enabled provider (Gemini, Groq or OpenRouter), and makes zero AI merge calls. If the full document does not fit available input/output budgets, planning stops before requests begin.
+2. **Generate from the existing controls.** When provider keys are configured, generation options automatically use the study pipeline: it plans up to 17 owned parts, sends each only to its assigned provider (Gemini, Groq or OpenRouter), then merges locally with zero AI merge calls. If the full document does not fit available input/output budgets, planning stops before requests begin.
 3. **Read and save.** Extraction, planning, validation, deterministic merging and reusable checkpoints stay in the browser. Study content is saved in IndexedDB until discarded or cleared; provider quota estimates are local. Gemini/Groq keys are kept in tab memory; the OpenRouter key uses localStorage.
 
 An internet connection is required to load the hosted site and use AI generation. Once the page is loaded, you can review local content without an AI connection; offline loading after a reload is not guaranteed.
 
 ## Privacy & security
 
-- PDF binaries are processed locally; extracted text, prompts and contextual overlap are sent directly to the specific provider you enable. Providers apply their own retention policies.
+- PDF binaries are processed locally; extracted text, prompts and contextual overlap are sent directly to the specific provider whose key you configured. Providers apply their own retention policies.
 - OpenRouter keys are stored in localStorage; Gemini and Groq keys stay in tab memory and are cleared on reload.
 - Study checkpoints, original extracted text, refined parts, metadata and outputs are stored in IndexedDB. Discard sessions or use **Settings → Clear All Data** to remove local copies and quota estimates; this cannot erase provider-side records.
 - The app uses DOMPurify to sanitize rendered content and a Content Security Policy to restrict resource loading. No application-level analytics are included.
-- The app also requests model information from OpenRouter. Hosting and external services receive normal network information, such as your IP address.
+- Model lists are fetched directly from the selected provider only when refreshed or needed for a generation; catalog requests do not include PDF text. Hosting and external services receive normal network information, such as your IP address.
 
 Read the [privacy policy](privacy.html) before using sensitive documents.
 
