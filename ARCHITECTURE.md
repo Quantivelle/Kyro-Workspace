@@ -320,6 +320,7 @@ Chat input
 | `documind_saved_notes_v1` | localStorage | `DocuMindSave` | Fallback notes and migration source |
 | `documind_saved_stats_v1` | localStorage | `DocuMindSave` | Note count and byte usage cache |
 | `documind_api_key_v2` | localStorage | Legacy BYOK config | OpenRouter API key; currently plaintext |
+| `documind_study_{gemini,groq}_api_key` | localStorage | Provider settings | Gemini/Groq API keys saved only after explicit action; plaintext, clearable in Settings |
 | `documind_models_cache_v2` | localStorage | Model discovery | Cached free-model IDs and metadata |
 | `documind_active_model` | localStorage | Settings | Selected model ID |
 | `documind_ai_chats` | localStorage | `DocuMindChat` | Chat windows and message history |
@@ -578,7 +579,7 @@ The following are explicitly out of scope unless the project constraints change:
 
 ## 14. User-approved multi-provider study processing
 
-This opt-in feature is implemented in native modules under `assets/js/study/` and a narrow `assets/js/legacy-study-bridge.js`. The default legacy OpenRouter generation flow remains available. Checking a study provider is an explicit destination choice; Gemini/Groq keys stay in tab memory, while the existing OpenRouter key retains its legacy `localStorage` behavior. Policy consent is version 3 and discloses direct provider requests and persistent local checkpoints.
+This opt-in feature is implemented in native modules under `assets/js/study/` and a narrow `assets/js/legacy-study-bridge.js`. The default legacy OpenRouter generation flow remains available. Existing generation controls automatically route through configured providers. Gemini/Groq keys are saved to browser `localStorage` only after explicit user action, alongside the existing OpenRouter key. Policy consent is version 5 and discloses direct provider requests and persistent local checkpoints.
 
 | Module | Responsibility |
 | :--- | :--- |
