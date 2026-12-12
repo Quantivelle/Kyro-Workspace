@@ -7,7 +7,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="x-content-type-options" content="nosniff">
 <title>Kyro-Workspace — Free AI PDF to Notes, Quiz &amp; Flashcard Generator</title>
-<meta name="description" content="Free, local-first AI study tool: turn PDF documents into study notes, summaries, quizzes and flashcards in your browser. Local PDF parsing; AI requests use your OpenRouter key or optional providers you enable.">
+<meta name="description" content="Free, local-first AI study tool: turn PDF documents into study notes, summaries, quizzes and flashcards in your browser. Local PDF parsing; AI generation uses your OpenRouter API key.">
 <meta name="author" content="Quantivelle">
 <meta name="application-name" content="Kyro-Workspace">
 <meta name="apple-mobile-web-app-title" content="Kyro-Workspace">
@@ -31,7 +31,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://quantivelle.github.io/Kyro-Workspace/">
 <meta property="og:title" content="Kyro-Workspace — Turn PDFs into Notes, Quizzes &amp; Flashcards">
-<meta property="og:description" content="A free, local-first AI study platform. Drop in a PDF, get summaries, notes, quizzes, flashcards and explanations. Local PDF parsing; AI requests use your OpenRouter key or optional providers you enable.">
+<meta property="og:description" content="A free, local-first AI study platform. Drop in a PDF, get summaries, notes, quizzes, flashcards and explanations. Local PDF parsing; AI generation uses your OpenRouter API key.">
 <meta property="og:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="723">
@@ -142,7 +142,7 @@
           "name": "Is Kyro-Workspace really free?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. The application is free, with no ads, no subscriptions and no paywalls. AI provider usage depends on the accounts and models you enable. Some models offer free tiers; check provider pricing and rate limits."
+            "text": "Yes. The application is free, with no ads, no subscriptions and no paywalls. The only optional cost is the AI provider usage you pay for directly with your own OpenRouter API key — and many free OpenRouter models are available if you would rather pay nothing."
           }
         },
         {
@@ -158,7 +158,7 @@
           "name": "What actually leaves my device?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Existing AI features send extracted text and prompts to OpenRouter. Optional BYOK study sessions can send owned PDF sections and read-only overlap to the Google Gemini, Groq and OpenRouter providers you explicitly enable. Provider policies apply; study checkpoints stay in local browser storage. Read the privacy policy for details."
+            "text": "When you use AI features, extracted document text, your prompts and relevant chat context are sent to OpenRouter with your API key. The app also requests the model catalog. OpenRouter and its providers process requests under their own policies. Read the privacy policy for details."
           }
         },
         {
@@ -166,7 +166,7 @@
           "name": "Do I need an account or an API key?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No Kyro account is required. You can extract PDFs locally and review saved notes without a key. Existing AI generation uses your own OpenRouter key; optional multi-provider study processing supports your own Gemini and Groq keys. Keys are used only for requests you choose to send."
+            "text": "No Kyro account is required. You can read PDFs and review saved notes without a key. AI generation requires your own OpenRouter API key, which may require an OpenRouter account. The key is stored in your browser and can be deleted in Settings."
           }
         },
         {
@@ -569,7 +569,7 @@ html.lite .btn .shine{display:none}
                 <div>
                     <span class="hero-eyebrow">Free app &middot; Local-first &middot; <b>Bring your API key</b></span>
                     <h1 class="hero-title" id="heroTitle"><span class="w" style="--i:0">Turn</span> <span class="w" style="--i:1">Your</span> <span class="w" style="--i:2">PDF</span> <span class="w" style="--i:3">Into</span> <span class="w" style="--i:4">Notes,</span> <span class="w" style="--i:5">Quizzes</span> <span class="w" style="--i:6">&amp;</span> <span class="w" style="--i:7">Flashcards</span></h1>
-                    <p class="hero-lede"><strong>Kyro-Workspace</strong> is an intelligent document learning platform that runs entirely in your browser. Drop in a PDF and get structured summaries, exam-ready notes, quizzes, flashcards and plain-English explanations with local PDF parsing. AI generation uses OpenRouter; optional multi-provider study sessions send assigned text only to enabled Gemini, Groq or OpenRouter providers.</p>
+                    <p class="hero-lede"><strong>Kyro-Workspace</strong> is an intelligent document learning platform that runs entirely in your browser. Drop in a PDF and get structured summaries, exam-ready notes, quizzes, flashcards and plain-English explanations with local PDF parsing. AI generation sends extracted text and your prompts to OpenRouter using your own API key.</p>
                     <div class="hero-cta">
                         <a class="btn btn--lg btn--launch" href="app.html" id="launchBtn">Launch Tool <span class="arw" aria-hidden="true">→</span><span class="shine" aria-hidden="true"></span></a>
                         <a class="btn btn--lg btn--ghost" href="#how">See how it works</a>
@@ -694,7 +694,7 @@ html.lite .btn .shine{display:none}
             <div class="sec-head reveal">
                 <span class="eyebrow">How it works</span>
                 <h2>From PDF to revision in <span class="hl">three steps</span></h2>
-                <p>No installation or Kyro account is needed. PDF extraction runs locally; AI generation needs a provider key; optional study sessions support Gemini, Groq and OpenRouter BYOK.</p>
+                <p>No installation or Kyro account is needed. PDF extraction runs locally; AI generation uses OpenRouter and requires your own API key.</p>
             </div>
             <div class="steps">
                 <article class="step reveal" style="--d:0ms">
@@ -784,7 +784,7 @@ html.lite .btn .shine{display:none}
                 <div class="reveal">
                     <span class="eyebrow">Privacy &amp; security</span>
                     <h2 style="font-size:clamp(1.7rem,4.6vw,2.6rem);margin:0.75rem 0 0.6rem">Your PDF stays <span class="hl">on your device</span></h2>
-                    <p style="color:var(--tx2)">Kyro-Workspace has no backend, no server-side database and no user accounts. The static app extracts, plans, validates and merges on your device; AI inference happens directly at the provider you choose.</p>
+                    <p style="color:var(--tx2)">Kyro-Workspace has no backend, no database and no user accounts. The app is a set of static files, and everything that can be done on your device is done on your device.</p>
                     <ul class="checks">
                         <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>PDFs are parsed in the browser</b> with pdf.js &mdash; the file itself is never uploaded anywhere.</span></li>
                         <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg><span><b>Notes live in IndexedDB</b> and your API key in <b>localStorage</b> &mdash; both on your device only.</span></li>
@@ -809,7 +809,7 @@ html.lite .btn .shine{display:none}
                     <div class="flow-arrow">Direct HTTPS</div>
                     <div class="flow-row">
                         <span class="flow-dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M9 20h6M12 16v4"/></svg></span>
-                        <div><b>Enabled AI provider</b><small>OpenRouter, or your explicitly enabled Gemini/Groq study providers; their policies apply</small></div>
+                        <div><b>OpenRouter</b><small>Processes the request under their policy &mdash; Kyro-Workspace never sees it</small></div>
                     </div>
                     <div class="flow-ok">
                         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg>
@@ -878,7 +878,7 @@ html.lite .btn .shine{display:none}
             <div class="faq">
                 <details class="reveal" open>
                     <summary>Is Kyro-Workspace really free?</summary>
-                    <div class="faq-body"><p>Yes. The application is free, with no ads, no subscriptions and no paywalls. AI provider usage depends on the accounts and models you enable. Some models offer free tiers; check provider pricing and rate limits.</p></div>
+                    <div class="faq-body"><p>Yes. The application is free, with no ads, no subscriptions and no paywalls. The only optional cost is the AI provider usage you pay for directly with your own OpenRouter API key &mdash; and many free OpenRouter models are available if you would rather pay nothing.</p></div>
                 </details>
                 <details class="reveal">
                     <summary>Do you upload my PDF or store my documents?</summary>
@@ -886,11 +886,11 @@ html.lite .btn .shine{display:none}
                 </details>
                 <details class="reveal">
                     <summary>What actually leaves my device?</summary>
-                    <div class="faq-body"><p>Existing AI features send extracted text and prompts directly to OpenRouter. Optional study processing sends owned sections, read-only overlap and instructions only to providers you enable in Settings. The app also requests the model catalog. OpenRouter and its providers process requests under their own policies. Read the <a href="privacy.html">privacy policy</a> for details.</p></div>
+                    <div class="faq-body"><p>When you use AI features, extracted document text, your prompts and relevant chat context are sent to OpenRouter with your API key. The app also requests the model catalog. OpenRouter and its providers process requests under their own policies. Read the <a href="privacy.html">privacy policy</a> for details.</p></div>
                 </details>
                 <details class="reveal">
                     <summary>Do I need an account or an API key?</summary>
-                    <div class="faq-body"><p>No Kyro account is required. Local extraction and review do not need an AI key. Existing AI generation uses your OpenRouter key; optional study processing also supports Gemini and Groq BYOK keys.</p></div>
+                    <div class="faq-body"><p>No Kyro account is required. You can read PDFs and review saved notes without a key. AI generation requires your own OpenRouter API key, which may require an OpenRouter account. The key is stored in your browser and can be deleted in Settings.</p></div>
                 </details>
                 <details class="reveal">
                     <summary>Can I use it on a slow or low-end device?</summary>
@@ -926,7 +926,7 @@ html.lite .btn .shine{display:none}
             <div class="split">
                 <div class="reveal">
                     <p style="color:var(--tx2)">Drop a PDF into the <a href="app.html" style="text-decoration:underline;text-decoration-color:var(--ac3);text-underline-offset:2px">free AI PDF study tool</a> and it comes back as a structured summary, exam-ready study notes, a multiple-choice quiz, active-recall flashcards or a plain-English explanation. No installation or Kyro account is needed. Add your document and use your own OpenRouter API key to generate content.</p>
-                    <p style="color:var(--tx2);margin-top:0.9rem">Text extraction runs locally with pdf.js, so the PDF file itself is never uploaded. Existing AI features send selected text to OpenRouter. Optional study sessions send assigned parts and contextual overlap only to the providers you enable. Notes and settings are stored in your browser. An internet connection is needed to load the app and contact enabled AI providers.</p>
+                    <p style="color:var(--tx2);margin-top:0.9rem">Text extraction runs locally with pdf.js, so the PDF file itself is never uploaded. When you use AI features, extracted text, prompts and relevant chat context are sent to OpenRouter with your API key. Notes and settings are stored in your browser. An internet connection is needed to load the app and generate AI content.</p>
                 </div>
                 <div class="reveal" style="--d:120ms">
                     <div class="spec">
@@ -949,7 +949,7 @@ html.lite .btn .shine{display:none}
             <div class="cta-band reveal">
                 <span class="eyebrow" style="background:var(--ac1)">Ready when you are</span>
                 <h2>Open the tool and turn your next PDF into a study pack</h2>
-                <p>Free to use, with local PDF parsing. AI generation requires an enabled provider key and an internet connection.</p>
+                <p>Free to use, with local PDF parsing. AI generation requires an OpenRouter API key and an internet connection.</p>
                 <div class="hero-cta">
                     <a class="btn btn--lg btn--launch" href="app.html">Launch Tool <span class="arw" aria-hidden="true">→</span><span class="shine" aria-hidden="true"></span></a>
                     <a class="btn btn--lg btn--ghost" href="#features">See all features</a>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Privacy Policy — Kyro-Workspace</title>
-    <meta name="description" content="Kyro-Workspace privacy policy. Local-first architecture. Optional AI requests send selected text to OpenRouter, Google Gemini and/or Groq; study checkpoints stay in browser storage.">
+    <meta name="description" content="Kyro-Workspace privacy policy. Local-first architecture, zero server storage, no tracking, no analytics. Notes and settings are stored locally; AI requests go directly to OpenRouter.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://quantivelle.github.io/Kyro-Workspace/privacy.html">
     <meta property="og:type" content="article">
@@ -12,11 +12,11 @@
     <meta property="og:locale" content="en_US">
     <meta property="og:url" content="https://quantivelle.github.io/Kyro-Workspace/privacy.html">
     <meta property="og:title" content="Privacy Policy — Kyro-Workspace">
-    <meta property="og:description" content="Local-first architecture. Optional AI requests send selected text to OpenRouter, Google Gemini and/or Groq; study checkpoints stay in browser storage.">
+    <meta property="og:description" content="Local-first architecture, zero server storage, no tracking, no analytics. Notes and settings are stored locally; AI requests go directly to OpenRouter.">
     <meta property="og:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Privacy Policy — Kyro-Workspace">
-    <meta name="twitter:description" content="Local study checkpoints stay in your browser. Optional AI requests send selected text directly to enabled providers.">
+    <meta name="twitter:description" content="Local-first architecture, zero server storage, no tracking, no analytics.">
     <meta name="twitter:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
     <meta name="theme-color" content="#171e19">
     <link rel="icon" type="image/png" href="Branding/favicon.png">
@@ -41,10 +41,10 @@
         <section class="hero">
             <span class="eyebrow">Legal &middot; Privacy</span>
             <h1>Privacy Policy</h1>
-            <p class="lede"><strong>Kyro-Workspace is local-first.</strong> PDF files and saved notes stay in your browser; optional AI requests send selected text directly to enabled providers. There are no Kyro-Workspace servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
+            <p class="lede"><strong>Kyro-Workspace is local-first.</strong> PDF files and saved notes stay in your browser; AI requests send content to OpenRouter. There are no Kyro-Workspace servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
             <div class="meta-row">
-                <span class="hot">Policy v3 &middot; mandatory in-app consent</span>
-                <span>Effective 12 December 2026</span>
+                <span class="hot">Policy v2 &middot; mandatory in-app consent</span>
+                <span>Effective 12 October 2026</span>
                 <span>Local-first &middot; zero server storage</span>
                 <span>Applies to: Kyro-Workspace web app &amp; landing page</span>
             </div>
@@ -71,17 +71,17 @@
             <article class="doc">
                 <h2 id="summary">The short version</h2>
                 <div class="callout">
-                    <p><span class="co-title">Kyro-Workspace has no backend.</span>It does not receive or store your documents or study outputs on its own servers. Your browser stores checkpoints locally; enabled AI providers receive the requests you choose to send.</p>
-                    <p>For existing AI features, extracted text, prompts and relevant chat context are sent directly to OpenRouter. The optional study workspace can send owned text, contextual overlap, study instructions and questions directly to Google Gemini, Groq and/or OpenRouter, but only to providers you enable. Each provider handles requests under its own policies; Kyro-Workspace itself never receives this data.</p>
+                    <p><span class="co-title">What we collect: nothing.</span>Kyro-Workspace has no backend that stores your documents, notes or personal data. Everything that can be processed on your device is processed on your device.</p>
+                    <p>For AI features, extracted text, prompts and relevant chat context are sent <strong>directly from your browser to OpenRouter</strong>. Kyro-Workspace itself never receives, stores or logs it.</p>
                 </div>
                 <div class="grid2">
                     <div class="mini">
                         <h3>Stored on your device</h3>
-                        <p>OpenRouter key &rarr; <code>localStorage</code><br>Study session keys &rarr; tab memory only<br>Notes &amp; study checkpoints &rarr; IndexedDB<br>Quota estimates and consent &rarr; <code>localStorage</code></p>
+                        <p>API key &rarr; <code>localStorage</code><br>Notes &amp; saved output &rarr; IndexedDB<br>Consent record &rarr; <code>localStorage</code></p>
                     </div>
                     <div class="mini">
                         <h3>Sent from your device</h3>
-                        <p>Selected text, prompts and relevant chat context &rarr; OpenRouter; optional study jobs &rarr; only providers enabled in Settings, with your keys.</p>
+                        <p>Extracted text, prompts and relevant chat context &rarr; OpenRouter for AI actions, using your key.</p>
                     </div>
                     <div class="mini">
                         <h3>Never collected</h3>
@@ -89,18 +89,17 @@
                     </div>
                 </div>
                 <h2 id="architecture">Architecture</h2>
-                <p>Kyro-Workspace is built on a <strong>local-first architecture</strong> with <strong>zero server storage</strong>. The application does not operate a backend that stores your documents, notes or personal data. PDF extraction, planning, validation and assembly happen in your browser. Selected text and prompts leave the device only when you choose an AI feature.</p>
-                <p>The app is a set of static files (HTML, CSS and JavaScript) hosted directly on GitHub Pages and can also be run locally from your own machine. GitHub Pages serves those files as-is; it is not a Kyro-Workspace server and it has no database, API or server-side code that could receive your documents, notes or API key. Requests go to third-party AI providers, not to a Kyro-Workspace server. Hosting and providers receive normal connection information such as your IP address.</p>
+                <p>Kyro-Workspace is built on a <strong>local-first architecture</strong> with <strong>zero server storage</strong>. The application does not operate a backend that stores your documents, notes or personal data. All processing that can happen on your device happens on your device.</p>
+                <p>The app is a set of static files (HTML, CSS and JavaScript) hosted directly on GitHub Pages and can also be run locally from your own machine. GitHub Pages serves those files as-is; it is not a Kyro-Workspace server and it has no database, API or server-side code that could receive your documents, notes or API key. Because no personal user data or document contents ever hit a server owned by us, there is nothing for us to collect, retain or hand over.</p>
                 <p>The site is split into two static pages: the marketing landing page (<code>index.html</code>), which contains no user data handling at all, and the application itself (<code>app.html</code>), where the behaviour described here applies. Both are served from the same origin and neither talks to any Kyro-Workspace-owned service.</p>
-                <p>Because there is no Kyro-Workspace server in the middle, there is no Kyro-Workspace database that could be breached, sold or synced. Study material remains in your browser unless you send selected content to a provider.</p>
+                <p>Because there is no Kyro-Workspace server in the middle, there is no Kyro-Workspace database that could be breached, sold or synced. Your study material simply is not ours to hold.</p>
 
                 <h2 id="leaves">What leaves your device</h2>
-                <p>The existing generation and chat features send their prompts, selected extracted text and relevant chat context directly to <strong>OpenRouter</strong> with your OpenRouter key. The optional Multi-provider processing mode sends assigned document text (including read-only context overlap), instructions and requested study content directly to each provider whose checkbox you enable: <strong>Google Gemini</strong>, <strong>Groq</strong> and/or <strong>OpenRouter</strong>. These requests use fresh per-request context; this does not control provider retention. Providers also receive normal connection data such as your IP address. Kyro-Workspace does not receive or log the requests. OpenRouter model-catalog requests may occur independently.</p>
+                <p>When you use an AI feature, extracted PDF text, your prompts and relevant chat context are sent directly from your browser to <strong>OpenRouter</strong> for processing, along with your API key for authentication. The app also requests model information from OpenRouter; network requests reveal normal connection information such as your IP address to the services you contact. Kyro-Workspace itself does not receive, store or log this content.</p>
                 <ul>
-                    <li>All providers are optional BYOK services. Enabling a provider is an explicit choice; its request includes the part assigned to it and the read-only overlap shown in the app. No provider receives the other providers’ conversations.</li>
-                    <li>The OpenRouter key is stored in browser <code>localStorage</code>. Gemini and Groq keys are held in tab memory only and are cleared on reload or when you clear them. Keys are sent only to their matching provider for requests you start.</li>
-                    <li>Provider access, pricing, model availability and quotas depend on your account and can change. Review Google, Groq and OpenRouter policies before sending sensitive content.</li>
-                    <li>Viewing or searching saved sessions locally does not itself send content to a provider. The app can request the OpenRouter model catalog independently.</li>
+                    <li>The request goes <strong>browser &rarr; OpenRouter</strong>. It is authenticated with <strong>your own API key</strong>, which you supply and which is stored in your browser and sent to OpenRouter to authenticate requests.</li>
+                    <li>Reading and reviewing saved content does not itself send that content for AI processing. The app may request OpenRouter model information independently.</li>
+                    <li>OpenRouter processes the request to generate your summary, notes, quiz, flashcards or explanation, in line with <em>their</em> policies.</li>
                 </ul>
 
                 <h2 id="storage">Where your data is stored</h2>
@@ -110,18 +109,17 @@
                             <tr><th>Data</th><th>Storage location</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td>Extracted text, processed parts, metadata and outputs</td><td>Study checkpoints in browser IndexedDB until discarded or cleared; selected request context is sent directly to the enabled provider</td></tr>
-                            <tr><td>OpenRouter API key</td><td>Your browser&rsquo;s <code>localStorage</code>; Gemini and Groq keys are held in tab memory only</td></tr>
-                            <tr><td>Study quota estimates and optional local limits</td><td>Your browser&rsquo;s <code>localStorage</code> (rolling estimates, not provider-authoritative)</td></tr>
+                            <tr><td>Extracted PDF text (sent for AI processing)</td><td>Sent directly to OpenRouter; not stored by Kyro-Workspace servers</td></tr>
+                            <tr><td>API key</td><td>Your browser&rsquo;s <code>localStorage</code> (on your device only)</td></tr>
                             <tr><td>Notes</td><td>Your browser&rsquo;s IndexedDB (on your device only)</td></tr>
                             <tr><td>Privacy consent record</td><td>Your browser&rsquo;s <code>localStorage</code> (on your device only)</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <p>Because your OpenRouter key, notes, quota estimates and study checkpoints live in browser storage, they never leave your device except where you explicitly use them &mdash; for example, enabled provider keys authenticate requests <em>you</em> initiate to those providers.</p>
+                <p>Because your API key and notes live in your browser&rsquo;s local storage, they never leave your device except where you explicitly use them &mdash; for example, your API key is used to authenticate requests <em>you</em> initiate to OpenRouter.</p>
 
                 <h2 id="retention">Data retention</h2>
-                <p>Kyro-Workspace maintains <strong>zero server storage</strong>. There are no Kyro-Workspace servers holding your data to retain or delete. Study checkpoints and generated outputs persist in IndexedDB after the tab closes so you can resume them. Use each session’s <strong>Discard</strong> control to remove that session and dependent outputs, or use <strong>Settings &rarr; Clear All Data</strong> to clear Kyro data and local quota estimates. Browser site-data cleanup also removes local copies. Requests already sent and interrupted calls may still count against provider quotas; clearing Kyro cannot delete provider-side records.</p>
+                <p>Kyro-Workspace maintains <strong>zero server storage</strong>. There are no Kyro-Workspace servers holding your data to retain or delete. Your data persists only where you store it locally (browser <code>localStorage</code> and IndexedDB). You can delete it at any time with the in-app <strong>Settings &rarr; Clear All Data</strong> button, or by clearing your browser&rsquo;s site data for this app.</p>
 
                 <h2 id="tracking">Tracking and analytics</h2>
                 <ul>
@@ -149,15 +147,15 @@
                     <li><strong>DPDP 2023</strong> &mdash; India&rsquo;s Digital Personal Data Protection Act, 2023</li>
                     <li><strong>GDPR</strong> &mdash; the EU General Data Protection Regulation</li>
                 </ul>
-                <p>Kyro-Workspace does not operate a server that receives or stores study content. Your browser stores study data locally, and selected content is sent to the external provider(s) you choose; provider policies and legal obligations may apply to that processing.</p>
+                <p>Because Kyro-Workspace practices zero server storage, no tracking and no analytics, it processes a minimal amount of personal data and stores what it does store locally, under your control.</p>
 
                 <h2 id="controls">Your controls</h2>
                 <ul>
-                    <li><strong>Delete study material:</strong> open Local study sessions and choose <strong>Discard</strong>, or use Settings &rarr; <strong>Clear All Data</strong> to remove checkpoints, generated outputs, local quota estimates, notes, keys and consent.</li>
-                    <li><strong>Delete everything (browser-level):</strong> clear this site&rsquo;s data in your browser settings &mdash; that removes local IndexedDB and browser storage. It cannot delete provider-side records.</li>
-                    <li><strong>Remove provider keys:</strong> clear each provider key in Settings; Gemini and Groq keys are tab-memory only and disappear when the page reloads.</li>
+                    <li><strong>Delete everything:</strong> Settings &rarr; <strong>Clear All Data</strong> — one click that wipes your API key, notes, chats, stats and consent record from this browser and restarts the app fresh, like a new user.</li>
+                    <li><strong>Delete everything (browser-level):</strong> clear this site&rsquo;s data in your browser settings &mdash; that removes notes (IndexedDB), your API key and the consent record.</li>
+                    <li><strong>Remove your API key:</strong> Settings &rarr; API Key &rarr; Clear.</li>
                     <li><strong>Review consent again:</strong> Settings &rarr; Privacy &amp; Legal &rarr; Review &amp; Re-accept.</li>
-                    <li><strong>Use it offline:</strong> local review works offline after loading; AI requests require the network and a provider key.</li>
+                    <li><strong>Use it offline:</strong> the app runs locally; you only need the network for AI generation through your own key.</li>
                 </ul>
 
                 <h2 id="changes">Changes to this policy</h2>
