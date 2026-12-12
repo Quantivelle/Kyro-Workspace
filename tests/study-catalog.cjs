@@ -26,18 +26,26 @@ test('Gemini catalog uses key header, lists only generateContent Gemini models a
   assert.match(rows[0].availability,/account and region/);
 });
 
-test('Groq catalog filters inactive and non-text models available to the key',async()=>{
-  const rows=await catalog.fetchCatalog('groq','groq-secret',async()=>new Response(JSON.stringify({data:[
-    {id:'openai/gpt-oss-20b',active:true,context_window:131072,max_completion_tokens:16384},
-    {id:'llama-3.3-70b-versatile',active:false,context_window:128000},
-    {id:'whisper-large-v3',active:true,context_window:10000},
-    {id:'qwen/qwen3-32b',active:true,context_window:32768,max_completion_tokens:8192}
-  ]}),{status:200}));
-  assert.deepEqual(rows.map(item=>item.id),['openai/gpt-oss-20b','qwen/qwen3-32b']);
-  assert.equal(rows[0].output,16384);
-  assert.ok(rows.every(item=>item.context<=8192),'Groq working context is conservatively capped');
-  assert.ok(rows.every(item=>item.target<=1500),'Groq part size is conservatively capped');
-  assert.match(rows[0].availability,/verify current free-tier/);
+test('Requesty catalog keeps only explicitly zero-priced chat models available to the key',async()=>{
+  let captured;
+  const rows=await catalog.fetchCatalog('requesty','requesty-secret',async(url,options)=>{
+    captured={url,options};
+    return new Response(JSON.stringify({data:[
+      {api:'chat',id:'nvidia/nemotron-3-super-120b-a12b',context_window:1000000,max_output_tokens:16384,pricing:[{input_price:0,output_price:0}]},
+      {api:'chat',id:'example/paid-model',context_window:32000,max_output_tokens:8192,pricing:[{input_price:0.000001,output_price:0.000002}]},
+      {api:'embedding',id:'example/free-embedding',context_window:32000,pricing:[{input_price:0,output_price:0}]},
+      {api:'chat',id:'nvidia/nemotron-3.5-content-safety',context_window:32000,max_output_tokens:1024,pricing:[{input_price:0,output_price:0}]},
+      {api:'chat',id:'example/unpriced',context_window:32000,max_output_tokens:1024}
+    ]}),{status:200});
+  });
+  assert.equal(captured.url,'https://router.requesty.ai/v1/models');
+  assert.equal(captured.options.headers.Authorization,'Bearer requesty-secret');
+  assert.deepEqual(rows.map(item=>item.id),['nvidia/nemotron-3-super-120b-a12b']);
+  assert.equal(rows[0].output,4096);
+  assert.ok(rows.every(item=>item.context<=8192),'Requesty working context is conservatively capped');
+  assert.ok(rows.every(item=>item.target<=1500),'Requesty part size is conservatively capped');
+  assert.equal(rows[0].freeTierEligible,true);
+  assert.match(rows[0].availability,/Listed free by Requesty/);
 });
 
 test('OpenRouter model catalog exposes only explicit zero-price entries plus free router',async()=>{
@@ -62,12 +70,24 @@ test('selected live model is passed to provider chat requests',async()=>{
   assert.equal(body.model,'gemini-2.5-flash-lite');
 });
 
+test('Requesty requests use the free selected model through its OpenAI-compatible router',async()=>{
+  let captured;
+  const quota=providers.createQuota({getItem:()=>null,setItem:()=>{}});
+  await providers.send('requesty','requesty-secret',{model:'nvidia/nemotron-3-super-120b-a12b',system:'system',user:'owned text',output:500},new AbortController().signal,quota,async(url,options)=>{
+    captured={url,options,body:JSON.parse(options.body)};
+    return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:'ok'}}]}),{status:200});
+  });
+  assert.equal(captured.url,'https://router.requesty.ai/v1/chat/completions');
+  assert.equal(captured.options.headers.Authorization,'Bearer requesty-secret');
+  assert.equal(captured.body.model,'nvidia/nemotron-3-super-120b-a12b');
+});
+
 test('provider API keys never appear in catalog URLs and unusable errors stay actionable',async()=>{
   let urlSeen;
-  await catalog.fetchCatalog('groq','secret',async(url,opts)=>{
+  await catalog.fetchCatalog('requesty','secret',async(url,opts)=>{
     urlSeen=url;assert.equal(opts.headers.Authorization,'Bearer secret');
     return new Response('denied',{status:403});
   }).then(()=>assert.fail('expected key rejection'),error=>assert.match(error.message,/key rejected/));
-  assert.equal(urlSeen,'https://api.groq.com/openai/v1/models');
+  assert.equal(urlSeen,'https://router.requesty.ai/v1/models');
   assert.doesNotMatch(urlSeen,/secret/);
 });

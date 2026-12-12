@@ -9,8 +9,8 @@ import {getModelSpec} from './catalog.js';
 const models = {
     gemini: {name:'Gemini Flash-Lite', model:'gemini-3.5-flash-lite', context:1048576, output:65536, target:50000,
         url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'},
-    groq: {name:'Groq', model:'openai/gpt-oss-20b', context:131072, output:4096, target:1100,
-        url:'https://api.groq.com/openai/v1/chat/completions'},
+    requesty: {name:'Requesty Free', model:'nvidia/nemotron-3-super-120b-a12b', context:8192, output:4096, target:1500, rpm:20, rpd:200,
+        url:'https://router.requesty.ai/v1/chat/completions'},
     openrouter: {name:'OpenRouter Free', model:'openrouter/free', context:32768, output:8192, target:15000,
         url:'https://openrouter.ai/api/v1/chat/completions'}
 };
@@ -54,7 +54,7 @@ export function createQuota(storage, now=Date.now) {
         const headerRequests=headerFresh&&Number.isFinite(data.headerRequests)?Math.max(0,data.headerRequests-laterEvents.length):Infinity;
         const headerTokens=headerFresh&&Number.isFinite(data.headerTokens)?Math.max(0,data.headerTokens-sum(laterEvents)):Infinity;
         return {...models[id],...spec,id,...limits,model:spec?.id||models[id].model,until,recent,used:events.length,tokens:sum(events),
-            remaining:(limits.rpd||Infinity)-events.length,dailyTokens:(limits.tpd||Infinity)-sum(events),
+            remaining:(limits.rpd||models[id].rpd||Infinity)-events.length,dailyTokens:(limits.tpd||Infinity)-sum(events),
             headerRequestsRemaining:headerRequests,headerTokensRemaining:headerTokens,headerResetAt:headerFresh?data.headerResetAt:0};
     }
     function delay(p,tokens) {
