@@ -3,6 +3,16 @@ import {ids, cost, send, sleep, selectContext, label} from './providers.js';
 import {getCatalog} from './catalog.js';
 import {digest} from './store.js';
 
+export function migrateLegacyGroq(job,requestyKey) {
+    const pending=job.parts.filter(part=>part.provider==='groq'&&part.status!=='done');
+    if(!pending.length)return false;
+    if(!requestyKey) throw new StudyError('This saved session has unfinished Groq parts. Add and save a Requesty key to continue; the source stays local until you resume.');
+    for(const part of pending)part.provider='requesty';
+    job.used={...(job.used||{})};delete job.used.groq;
+    if(job.inputCaps){job.inputCaps={...job.inputCaps};delete job.inputCaps.groq;}
+    return true;
+}
+
 export async function dispatch(job,{profile,quota,save,signal,report,invoke,pause=sleep}) {
     const pendingBeforeResize=job.parts.filter(p=>p.status!=='done');
     const reserved=Object.fromEntries(ids.map(id=>[id,(job.used[id]||0)+pendingBeforeResize.filter(p=>p.provider===id).length]));
@@ -92,6 +102,7 @@ export function createEngine({store,quota,settings,report,stage,transport}) {
     const invoke=(id,request,signal)=>{const config=settings(id);return send(id,config.key,{...request,model:config.model,limits:config.limits},signal,quota,transport);};
     async function process(job,signal) {
         signal.throwIfAborted();
+        if(migrateLegacyGroq(job,settings('requesty')?.key))await store.save(job);
         await stage(job);
         return dispatch(job,{profile,quota,save:store.save,signal,report,invoke});
     }

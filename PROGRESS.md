@@ -4,7 +4,7 @@
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — provider request sizing and persistent Gemini/Groq key settings were updated (see §15)
+> **Application code changed in this update:** Yes — replaced Groq with Requesty’s free, zero-priced chat catalog and router (see §16)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -439,3 +439,12 @@ Built the browser-only provider-aware study pipeline and integrated it with the 
 - Updated privacy, onboarding, README, architecture, and `llms.txt` storage disclosures; added tests for key persistence wiring, Groq sizing, and actionable oversize errors.
 
 **Verification:** `node --test tests/*.cjs` → 87 passed, 0 failed; study modules and bridge pass `node --check`; `git diff --check` is clean. No live Groq request was made, so provider-specific size behavior remains unverified in a real account.
+
+## 16. 2026-12-12 — Replace Groq with Requesty free models
+
+- Replaced the Groq provider UI and transport with Requesty's OpenAI-compatible router. Requesty's authenticated `/v1/models` catalog is filtered to chat entries with explicit zero input and output pricing; paid or unpriced models are excluded.
+- Added `nvidia/nemotron-3-super-120b-a12b` as the initial free-model choice when it appears in the key-filtered catalog. Catalog pricing, organization-wide free request limits and model availability are provider-controlled and can change.
+- Added Requesty API-key links, CSP access, persistence, provider-routing, and privacy/consent disclosure. Old saved Groq keys are removed; incomplete saved Groq work is retargeted only after a Requesty key is configured, leaving source text local until resume.
+- Added tests for Requesty's free-only model filtering, router transport, and legacy-session migration.
+
+**Verification:** `node --test tests/*.cjs` → 90 passed, 0 failed; study modules and bridge pass `node --check`; `git diff --check` is clean. No live Requesty credentials or provider calls were used.

@@ -1,5 +1,5 @@
 // Conservative planning estimates, not a tokenizer or a promise of provider quota.
-export const caps = Object.freeze({gemini:10, groq:5, openrouter:2});
+export const caps = Object.freeze({gemini:10, requesty:5, openrouter:2});
 export const estimate = text => Math.ceil((text.length + 2 * (text.match(/[^\x00-\x7f]|[\d=+^{}\\|]/g)?.length || 0)) / 3);
 export const main = (source, part) => source.slice(part.start, part.end);
 export class StudyError extends Error {}

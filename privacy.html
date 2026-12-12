@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Privacy Policy — Kyro-Workspace</title>
-    <meta name="description" content="Kyro-Workspace privacy policy. Local-first architecture. Optional AI requests send selected text to OpenRouter, Google Gemini and/or Groq; study checkpoints stay in browser storage.">
+    <meta name="description" content="Kyro-Workspace privacy policy. Local-first architecture. Optional AI requests send selected text to OpenRouter, Google Gemini and/or Requesty; study checkpoints stay in browser storage.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://quantivelle.github.io/Kyro-Workspace/privacy.html">
     <meta property="og:type" content="article">
@@ -12,7 +12,7 @@
     <meta property="og:locale" content="en_US">
     <meta property="og:url" content="https://quantivelle.github.io/Kyro-Workspace/privacy.html">
     <meta property="og:title" content="Privacy Policy — Kyro-Workspace">
-    <meta property="og:description" content="Local-first architecture. Optional AI requests send selected text to OpenRouter, Google Gemini and/or Groq; study checkpoints stay in browser storage.">
+    <meta property="og:description" content="Local-first architecture. Optional AI requests send selected text to OpenRouter, Google Gemini and/or Requesty; study checkpoints stay in browser storage.">
     <meta property="og:image" content="https://quantivelle.github.io/Kyro-Workspace/Branding/Logo%20horizontal%20curved.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Privacy Policy — Kyro-Workspace">
@@ -43,7 +43,7 @@
             <h1>Privacy Policy</h1>
             <p class="lede"><strong>Kyro-Workspace is local-first.</strong> PDF files and saved notes stay in your browser; optional AI requests send selected text directly to providers you configure. There are no Kyro-Workspace servers, no accounts, no tracking and no analytics. This page explains exactly what happens to your data, in plain language.</p>
             <div class="meta-row">
-                <span class="hot">Policy v5 &middot; mandatory in-app consent</span>
+                <span class="hot">Policy v6 &middot; mandatory in-app consent</span>
                 <span>Effective 12 December 2026</span>
                 <span>Local-first &middot; zero server storage</span>
                 <span>Applies to: Kyro-Workspace web app &amp; landing page</span>
@@ -72,12 +72,12 @@
                 <h2 id="summary">The short version</h2>
                 <div class="callout">
                     <p><span class="co-title">Kyro-Workspace has no backend.</span>It does not receive or store your documents or study outputs on its own servers. Your browser stores checkpoints locally; providers for which you configure a key receive the requests you choose to send.</p>
-                    <p>When you choose an AI generation option, extracted text, prompts and relevant chat context go directly to the provider selected by your configured key(s): OpenRouter, Google Gemini and/or Groq. Configured providers may be used automatically for generation; each handles requests under its own policies, and Kyro-Workspace itself never receives this data.</p>
+                    <p>When you choose an AI generation option, extracted text, prompts and relevant chat context go to the provider selected by your configured key(s): OpenRouter, Google Gemini and/or the Requesty gateway. Requesty forwards its requests to the selected model provider. Configured providers may be used automatically for generation; each handles requests under its own policies, and Kyro-Workspace itself never receives this data.</p>
                 </div>
                 <div class="grid2">
                     <div class="mini">
                         <h3>Stored on your device</h3>
-                        <p>OpenRouter key &rarr; <code>localStorage</code><br>Gemini/Groq API keys &rarr; <code>localStorage</code><br>Notes &amp; study checkpoints &rarr; IndexedDB<br>Quota estimates and consent &rarr; <code>localStorage</code></p>
+                        <p>OpenRouter key &rarr; <code>localStorage</code><br>Gemini/Requesty API keys &rarr; <code>localStorage</code><br>Notes &amp; study checkpoints &rarr; IndexedDB<br>Quota estimates and consent &rarr; <code>localStorage</code></p>
                     </div>
                     <div class="mini">
                         <h3>Sent from your device</h3>
@@ -95,11 +95,11 @@
                 <p>Because there is no Kyro-Workspace server in the middle, there is no Kyro-Workspace database that could be breached, sold or synced. Study material remains in your browser unless you send selected content to a provider.</p>
 
                 <h2 id="leaves">What leaves your device</h2>
-                <p>When you choose a generation or chat option, prompts, selected extracted text and relevant chat context go directly to the provider selected by your configured key(s): <strong>OpenRouter</strong>, <strong>Google Gemini</strong> and/or <strong>Groq</strong>. If provider keys are configured, the study pipeline automatically plans and routes assigned document text (including read-only context overlap), instructions and requested content to those providers. These requests use fresh per-request context; this does not control provider retention. Providers also receive normal connection data such as your IP address. Kyro-Workspace does not receive or log the requests. Provider model-list requests happen only when you refresh the list or start generation with a provider whose catalog has not yet been loaded in this tab. The matching API key is sent to that provider in a header; no PDF text is included in a catalog request.</p>
+                <p>When you choose a generation or chat option, prompts, selected extracted text and relevant chat context go to the provider selected by your configured key(s): <strong>OpenRouter</strong>, <strong>Google Gemini</strong> and/or the <strong>Requesty gateway</strong>. Requesty forwards requests to the selected model provider, whose own data terms may also apply. If provider keys are configured, the study pipeline automatically plans and routes assigned document text (including read-only context overlap), instructions and requested content to those providers. These requests use fresh per-request context; this does not control provider retention. Providers also receive normal connection data such as your IP address. Kyro-Workspace does not receive or log the requests. Provider model-list requests happen only when you refresh the list or start generation with a provider whose catalog has not yet been loaded in this tab. The matching API key is sent to that provider in a header; no PDF text is included in a catalog request.</p>
                 <ul>
                     <li>All providers are optional BYOK services. Entering a provider key is the explicit choice; the app automatically uses configured providers when you request generation; its request includes the part assigned to it and the read-only overlap shown in the app. No provider receives the other providers’ conversations.</li>
-                    <li>The OpenRouter key is stored in browser <code>localStorage</code>. Gemini and Groq keys are stored there only after you choose “Save key on this device”; clear them in Settings or clear all site data. Browser storage is not encrypted and may be readable by someone with access to your browser profile. Keys are sent only to their matching provider for requests you start.</li>
-                    <li>Provider access, pricing, model availability and quotas depend on your account and can change. Review Google, Groq and OpenRouter policies before sending sensitive content.</li>
+                    <li>The OpenRouter key is stored in browser <code>localStorage</code>. Gemini and Requesty keys are stored there only after you choose “Save key on this device”; clear them in Settings or clear all site data. Browser storage is not encrypted and may be readable by someone with access to your browser profile. Keys are sent only to their matching provider; when you use Requesty, the gateway forwards the prompt to your selected model provider.</li>
+                    <li>Requesty's model catalog is filtered to entries whose current input and output prices are explicitly zero. Its free-model lineup and shared organization request limits can change; verify current terms in your Requesty account. Review Google, Requesty and OpenRouter policies before sending sensitive content.</li>
                     <li>Viewing or searching saved sessions locally does not itself send content to a provider. Refreshing a model list or starting generation may send the matching API key directly to that provider to retrieve its model catalog; catalog requests do not contain PDF text.</li>
                 </ul>
 
@@ -111,7 +111,7 @@
                         </thead>
                         <tbody>
                             <tr><td>Extracted text, processed parts, metadata and outputs</td><td>Study checkpoints in browser IndexedDB until discarded or cleared; selected request context is sent directly to the provider selected by the configured key</td></tr>
-                            <tr><td>OpenRouter API key</td><td>Your browser&rsquo;s <code>localStorage</code>; Gemini and Groq keys are saved there only after your explicit action</td></tr>
+                            <tr><td>OpenRouter API key</td><td>Your browser&rsquo;s <code>localStorage</code>; Gemini and Requesty keys are saved there only after your explicit action</td></tr>
                             <tr><td>Study quota estimates and optional local limits</td><td>Your browser&rsquo;s <code>localStorage</code> (rolling estimates, not provider-authoritative)</td></tr>
                             <tr><td>Notes</td><td>Your browser&rsquo;s IndexedDB (on your device only)</td></tr>
                             <tr><td>Privacy consent record</td><td>Your browser&rsquo;s <code>localStorage</code> (on your device only)</td></tr>
@@ -155,7 +155,7 @@
                 <ul>
                     <li><strong>Delete study material:</strong> open Local study sessions and choose <strong>Discard</strong>, or use Settings &rarr; <strong>Clear All Data</strong> to remove checkpoints, generated outputs, local quota estimates, notes, keys and consent.</li>
                     <li><strong>Delete everything (browser-level):</strong> clear this site&rsquo;s data in your browser settings &mdash; that removes local IndexedDB and browser storage. It cannot delete provider-side records.</li>
-                    <li><strong>Remove provider keys:</strong> clear each provider key in Settings; Gemini and Groq keys are saved in browser localStorage after explicit save; clear them in Settings or clear all site data. Browser localStorage is not encrypted.</li>
+                    <li><strong>Remove provider keys:</strong> clear each provider key in Settings; Gemini and Requesty keys are saved in browser localStorage after explicit save; clear them in Settings or clear all site data. Browser localStorage is not encrypted.</li>
                     <li><strong>Review consent again:</strong> Settings &rarr; Privacy &amp; Legal &rarr; Review &amp; Re-accept.</li>
                     <li><strong>Use it offline:</strong> local review works offline after loading; AI requests require the network and a provider key.</li>
                 </ul>
