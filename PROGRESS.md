@@ -1,10 +1,10 @@
 # PROGRESS.md — Kyro-Workspace Build Log
 
-> **Last audited:** 2026-12-12
+> **Last audited:** 2026-12-09
 >
 > **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
 >
-> **Application code changed in this update:** Yes — replaced Groq with Requesty’s free, zero-priced chat catalog and router (see §16)
+> **Application code changed in this update:** Yes — added a return path from Upload Document to Smart Content Generation (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -16,7 +16,7 @@ The current implementation is functional but still mostly concentrated in `app.h
 
 ### Baseline verification
 
-- Baseline before the multi-provider feature: **59 tests passed, 0 failed**. Current verification is recorded in §14.
+- `node --test tests/*.cjs` passes: **59 tests passed, 0 failed**, including the Upload-to-Generation return-path regression.
 - `git diff --check` is clean; `assets/js/modules/generation-feedback.js` passes `node --check`.
 - The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
@@ -417,34 +417,3 @@ Follow-up after the first pass: the remaining stutter was not in one place but i
 - Created `ARCHITECTURE.md` with the current monolith map and planned ES-module structure.
 - Created `PROGRESS.md` with completed work, current tasks, known issues, and next-step gates.
 - Made no application-code changes.
-
-## 14. 2026-12-12 — Approved multi-provider study pipeline
-
-Built the browser-only provider-aware study pipeline and integrated it with the existing generation choices. Provider keys determine destinations; the user does not need a separate study-mode switch. OpenRouter remains available as a configured provider.
-
-- Added native ES modules for conservative token planning, paragraph/heading boundaries and Markdown table/code/display-math protection; contiguous owned ranges never exceed 17 assignments. Plans preflight input, output and optional account budgets before any request; impossible documents fail without truncation.
-- Added direct, allowlisted Gemini Flash-Lite, Groq GPT-OSS 20B and OpenRouter `openrouter/free` transports. Each part receives fresh instructions and owned text plus read-only context; queues are sequential per provider and parallel across providers, with a global max of three. No routine probes, streaming or automatic AI retries in this workflow.
-- Responses are validated for `finish_reason`, metadata, structure, formulas/numbers and recoverable source before in-place checkpoint replacement. Local assembly produces ordered Markdown, section links, TOC, formula index and metadata-derived concept connections without boundary/master-map requests. Very large source sections use exact-line targeted additions while preserving original content.
-- Added SHA-256 local matching, reusable refined parts, study-format workload jobs, targeted question context selection, IndexedDB jobs/index, rolling per-provider quota estimates, manual account caps, cooldown feedback and resume/discard controls. Legacy OpenRouter generation now uses the same local quota tracker. Gemini/Groq keys are memory-only.
-- Integrated processing with existing extraction, generation buttons, Study Pack, chat, cancellation/status panel and Clear All Data. Policy v3, privacy, landing page, README, architecture and llms.txt disclose provider destinations, IndexedDB persistence, key handling and provider retention/limit caveats.
-- Model IDs and context ceilings were cross-checked against the LiteLLM public catalog on 2026-12-12. Account-specific quotas, real API credentials, model availability by region and live provider calls remain unverified; no provider probes were sent.
-- Added dedicated study pipeline and provider tests. Browser smoke-test attempt was blocked because the bundled Chromium executable cannot launch in this container (`libnspr4.so` unavailable); no browser rendering or live-provider acceptance test has completed.
-
-**Final verification at initial implementation:** `node --test tests/*.cjs` → 77 passed, 0 failed; browser rendering and live provider requests were not verified.
-
-## 15. 2026-12-12 — Groq request sizing and persistent provider keys
-
-- Capped Groq working context at 8,192 estimated tokens and new sections at 1,500; a provider size rejection persists a smaller retry cap and pending saved sections are split on resume, without dropping source text.
-- Gemini and Groq API keys can be explicitly saved to browser `localStorage`, are restored into Settings/onboarding on reload, and are removed by their Clear controls or Clear All Data. Policy consent was bumped to v5 and now discloses that browser storage is not encrypted.
-- Updated privacy, onboarding, README, architecture, and `llms.txt` storage disclosures; added tests for key persistence wiring, Groq sizing, and actionable oversize errors.
-
-**Verification:** `node --test tests/*.cjs` → 87 passed, 0 failed; study modules and bridge pass `node --check`; `git diff --check` is clean. No live Groq request was made, so provider-specific size behavior remains unverified in a real account.
-
-## 16. 2026-12-12 — Replace Groq with Requesty free models
-
-- Replaced the Groq provider UI and transport with Requesty's OpenAI-compatible router. Requesty's authenticated `/v1/models` catalog is filtered to chat entries with explicit zero input and output pricing; paid or unpriced models are excluded.
-- Added `nvidia/nemotron-3-super-120b-a12b` as the initial free-model choice when it appears in the key-filtered catalog. Catalog pricing, organization-wide free request limits and model availability are provider-controlled and can change.
-- Added Requesty API-key links, CSP access, persistence, provider-routing, and privacy/consent disclosure. Old saved Groq keys are removed; incomplete saved Groq work is retargeted only after a Requesty key is configured, leaving source text local until resume.
-- Added tests for Requesty's free-only model filtering, router transport, and legacy-session migration.
-
-**Verification:** `node --test tests/*.cjs` → 90 passed, 0 failed; study modules and bridge pass `node --check`; `git diff --check` is clean. No live Requesty credentials or provider calls were used.
