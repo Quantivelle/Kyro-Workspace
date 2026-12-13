@@ -34,7 +34,7 @@ export async function openBrowserModel(api, signal) {
     return {
         context,
         measure: text => measure.call(session, text),
-        async infer({ phase, prompt, signal }) {
+        async infer({ phase, format = phase, prompt, signal }) {
             // Cloning an empty session shares the model, not previous messages.
             // The browser owns decoding; the controller rejects oversized replies.
             checkStop(signal);
@@ -46,7 +46,7 @@ export async function openBrowserModel(api, signal) {
                 pass.addEventListener('quotaoverflow', mark);
                 checkStop(signal);
                 const raw = await pass.prompt(prompt, {
-                    signal, responseConstraint: responseSchemas[phase], omitResponseConstraintInput: true
+                    signal, responseConstraint: responseSchemas[format], omitResponseConstraintInput: true
                 });
                 checkStop(signal);
                 if (overflow) throw new DocumentError('The on-device model exceeded its context.');

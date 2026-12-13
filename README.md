@@ -46,9 +46,16 @@ The app is free to use. OpenRouter offers free models, but availability and rate
 
 ### Try the Long document lab (experimental)
 
-From Upload or Notes, open **Long document lab**. Choose **Try a sample → Review sources** to see a later correction change a worked example without losing the original passage. You can also select PDFs. Source review checks the text without AI or a key.
+From Upload or Notes, open **Long document lab**. Select **Try a sample → Review sources** to see how a later correction changes a worked example. With your own English text PDFs, choose:
 
-**On-device AI notes** requires a compatible browser with an already installed `LanguageModel`. It uses multiple local passes for one job, not one unlimited inference. No document is sent to a provider by the lab. Check flagged blocks and unreadable pages, then **Download text** before reloading or starting over. These results live only in the current tab, not Saved Notes. See [architecture and limitations](ARCHITECTURE.md#55-long-document-lab-experimental).
+- **Source review** to read the PDF text in order, not a summary. The lab hides recognized page labels and repeated margins from the reading. Open **Original passage** to see any hidden text or the wording before a correction. No AI or key is needed.
+- **On-device AI notes** to use a compatible, already installed browser `LanguageModel`. Each PDF is handled separately. Leave the instructions blank for general notes or tell the model how to explain each passage.
+
+For either mode, enter a word or phrase such as `evaporation` in **Exact topic** to limit results to sentences naming it. Use **Next match** to move between results. Other passages still count for corrections and checks. This is a literal filter, not a search for synonyms or implied references. Leave the field blank for the whole document.
+
+Use **Next issue** to inspect a passage when checks fail. AI drafts stay out of the study text until the final check finishes. Flagged or unchecked drafts are withheld, not replaced with copied text. **Download notes** (AI) or **Download text** (source review) keeps the study material separate from the audit. Check **Include originals, evidence and checks** for the full report. If nothing can be shown, only the report is available.
+
+The lab uses multiple local passes for one job, not unlimited single-pass inference. No document is sent to a provider. The checks can miss errors, so compare important claims against the PDF. Download before a new run or reload: results stay in this tab, not Saved Notes. See [architecture and limitations](ARCHITECTURE.md#55-long-document-lab-experimental).
 
 ## How it works
 

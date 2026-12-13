@@ -137,8 +137,17 @@
 .doc-lab__hint, .doc-lab__task { margin-top: 1rem; }
 .doc-lab__hint { font-size: .8rem; color: var(--tx2); }
 .doc-lab__body > :first-child[hidden] + .doc-lab__hint { margin-top: 0; }
-.doc-lab__task textarea::placeholder { color: var(--tx2); }
-.doc-lab__task textarea, .doc-lab__nav input {
+.doc-lab__report {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 44px;
+    font-size: .82rem;
+    cursor: pointer;
+}
+.doc-lab__report input { flex: none; accent-color: var(--tx1); }
+.doc-lab__task :is(input, textarea)::placeholder { color: var(--tx2); }
+.doc-lab__task :is(input, textarea), .doc-lab__nav input {
     font: inherit;
     border-radius: var(--rx);
     border: 1px solid var(--bd-hover);
@@ -147,7 +156,9 @@
     min-height: 44px;
     margin: 0;
 }
-.doc-lab__task textarea { width: 100%; resize: vertical; }
+.doc-lab__task :is(input, textarea) { width: 100%; }
+.doc-lab__task textarea { resize: vertical; }
+.doc-lab__task .doc-lab__hint { margin-top: .35rem; }
 .doc-lab__nav { font-size: .84rem; margin-top: 1rem; gap: .45rem; }
 .doc-lab__nav button { padding-inline: .56rem; gap: .25rem; }
 .doc-lab__nav button span { display: none; }

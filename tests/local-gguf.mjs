@@ -12,8 +12,8 @@ import { DocumentJob } from '../assets/js/core/document-engine.js';
 import { responseSchemas } from '../assets/js/core/document-checks.js';
 
 // Three labelled measurements at different depths in a dense sensor log.
-// Score only the final notes against this independent answer key, not evidence,
-// copied sources, model reviews or any claim of semantic equivalence.
+// Score raw drafts and released notes separately against the same answer key,
+// never the source, evidence ledger, review comments or calculation helpers.
 function measurementSheet(index) {
     const values = [];
     let seed = index + 1;
@@ -49,9 +49,9 @@ test('one resident GGUF model reads, writes, checks and revisits a corrected pas
     const runtime = {
         context: context.contextSize,
         measure: text => model.tokenize(text).length,
-        infer({ phase, prompt, output, signal }) {
+        infer({ phase, format = phase, prompt, output, signal }) {
             session.resetChatHistory();
-            return session.prompt(prompt, { grammar: grammar[phase], budgets: { thoughtTokens: 0 },
+            return session.prompt(prompt, { grammar: grammar[format], budgets: { thoughtTokens: 0 },
                 maxTokens: Math.min(output, phase === 'write' ? (sheets ? 256 : 192) : 96), temperature: 0, signal });
         }
     };
@@ -68,15 +68,23 @@ test('one resident GGUF model reads, writes, checks and revisits a corrected pas
     const job = new DocumentJob(source, { ai: true, task: 'Keep all figures and units.' });
     const result = await job.run({ runtime });
     const sourceTokens = model.tokenize([...source.pages.values()].map(p => p.text).join('\n')).length;
-    const noteTokens = model.tokenize([...job.generation.entries.values()].map(r => r.notes).join('\n')).length;
-    let retained = 0;
-    for (const [page, values] of keys) {
-        const notes = source.onPage(1, page).map(id => job.generation.entries.get(id).notes).join('\n');
-        retained += values.filter(value => new RegExp(`\\b${value}\\s*mg\\b`, 'i').test(notes)).length;
+    const score = read => {
+        let retained = 0;
+        for (const [page, values] of keys) {
+            const notes = source.onPage(1, page).map(read).join('\n');
+            retained += values.filter(value => new RegExp(`\\b${value}\\s*mg\\b`, 'i').test(notes)).length;
+        }
+        return { tokens: model.tokenize(job.ids.map(read).filter(Boolean).join('\n')).length, retained };
+    };
+    const drafts = score(id => job.generation.entries.get(id).notes);
+    const released = score(id => job.studyText(id));
+    t.diagnostic(JSON.stringify({ ...result, sourceTokens, measurements: sheets * 3, drafts, released }));
+    for (const id of result.review) assert.equal(job.studyText(id), '', 'Flagged drafts must not reach the study download');
+    assert.equal(result.written, source.blocks.size, 'Every source block needs a nonempty draft');
+    if (sheets) {
+        assert.ok(drafts.retained > 0, 'No annotated measurements survived in the drafts');
+        assert.ok(released.retained > 0, 'No annotated measurements survived in released notes');
     }
-    t.diagnostic(JSON.stringify({ ...result, sourceTokens, noteTokens, measurements: sheets * 3, retained }));
-    assert.equal(result.written, source.blocks.size, 'Every source block needs a usable draft');
-    if (sheets) assert.ok(retained > 0, 'No annotated measurements survived in the notes');
     assert.equal(result.checked, source.blocks.size);
     assert.equal(result.pending, 0);
     assert.ok(result.peak > 0 && result.peak <= 8192);
@@ -85,4 +93,5 @@ test('one resident GGUF model reads, writes, checks and revisits a corrected pas
     assert.equal(first.speed.value, 40);
     assert.match(first.notes, /3\s*(hours?|h)\b/i);
     assert.doesNotMatch(first.notes, /60\s*km\/h/i);
+    assert.equal(job.studyText(first.id), first.notes, 'The corrected example must also pass the release checks');
 });

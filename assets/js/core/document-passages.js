@@ -1,0 +1,136 @@
+// A reading is a view of a source block, never a replacement for the PDF text.
+// In particular, a bare number in the middle of a page can be important data.
+export const pageLabel = /^(?:page|pg\.?|p\.)\s*\d+(?:\s*(?:of|\/)\s*\d+)?$/i;
+
+function marginKey(line, page) {
+    const title = line.trim().replace(/\s+/g, ' ').replace(/\s*[-|·—–]\s*page\s+\d+(?:\s+of\s+\d+)?$/i, '');
+    if (title === String(page)) return '#';
+    if (title.length > 80) return '';
+    if (/^(?:©|copyright\b|https?:\/\/|www\.)/i.test(title)) return title;
+    // Be conservative: keep repeated statements, precautions, equations and
+    // measurements. A running title must also repeat at the same page edge.
+    const heading = title.replace(/\b(class|chapter|grade|unit|lesson|part) \d+\b/gi, '$1');
+    if (/[\p{N}=<>.!?%]/u.test(heading) || /\b(is|are|was|must|if|not|never|unless|except|without)\b/i.test(title)) return '';
+    if (/\b(class|chapter|grade|unit|lesson|study notes)\b|[|·]/i.test(title) || /^[A-Z][A-Z &:-]+$/.test(title)) return title;
+    return '';
+}
+
+// Only remove whole edge lines, within a single file. Record slices against
+// original offsets so even a long, split page keeps all its existing addresses.
+export function marginReadings(source) {
+    const counts = new Map();
+    const pages = [];
+    for (const page of source.pages.values()) {
+        if (!page.ids.length) continue;
+        // Keep just the two outer lines on each side, even for a long
+        // single-page export. Page labels inside the body are left alone.
+        let first, second, penultimate, last;
+        for (const line of page.text.matchAll(/[^\r\n]+/g)) {
+            const value = line[0].trim();
+            if (!value || pageLabel.test(value)) continue;
+            if (!first) first = line;
+            else second ??= line;
+            penultimate = last;
+            last = line;
+        }
+        if (!first) {
+            pages.push({ page, start: 0, end: 0 });
+            continue;
+        }
+        const endOf = line => line.index + line[0].length;
+        const start = page.text.slice(0, first.index).trim() ? first.index : 0;
+        const end = page.text.slice(endOf(last)).trim() ? endOf(last) : page.text.length;
+        const range = { page, start, end };
+        for (const edge of ['start', 'end']) {
+            const top = edge === 'start';
+            const title = marginKey((top ? first : last)[0], page.page);
+            if (!title) continue;
+            const key = `${page.file}:${edge}:${title}`;
+            // A page with only a title cannot, on its own, establish a
+            // recurring margin. It can still match one seen elsewhere.
+            if (second) counts.set(key, (counts.get(key) || 0) + 1);
+            const offset = top ? second?.index ?? end : penultimate ? endOf(penultimate) : start;
+            range[edge + 'Cut'] = { key, offset };
+        }
+        pages.push(range);
+    }
+    const readings = new Map();
+    for (const { page, start, end, startCut, endCut } of pages) {
+        const left = startCut && counts.get(startCut.key) >= 3 ? startCut.offset : start;
+        const right = endCut && counts.get(endCut.key) >= 3 ? endCut.offset : end;
+        if (left === 0 && right === page.text.length) continue;
+        for (const id of page.ids) {
+            const { text, offset } = source.blocks.get(id);
+            const slice = text.slice(Math.max(0, left - offset), Math.max(0, right - offset));
+            if (slice !== text) readings.set(id, slice);
+        }
+    }
+    return readings;
+}
+
+// Both errata and quoted evidence need an exact span, not a substring of a
+// word, a signed value or a decimal (e.g. "2 hours" inside "12 hours").
+export function* literalOffsets(text, phrase) {
+    if (!phrase) return;
+    const word = /[\p{L}\p{N}]/u;
+    for (let i = text.indexOf(phrase); i !== -1; i = text.indexOf(phrase, i + 1)) {
+        const end = i + phrase.length;
+        if (word.test(phrase[0]) && word.test(text[i - 1] || '')) continue;
+        if (word.test(phrase.at(-1)) && word.test(text[end] || '')) continue;
+        if (/^\d/.test(phrase) && /(?:\d[.,]|[+−-])$/.test(text.slice(Math.max(0, i - 2), i))) continue;
+        if (/\d$/.test(phrase) && /^[.,]\d/.test(text.slice(end, end + 2))) continue;
+        yield i;
+    }
+}
+
+// Function words, classroom boilerplate and units alone don't establish a
+// topic. Quantities and units are checked separately, with their original text.
+const common = new Set(('a about above after all also an and another are as at be been before below between by can chapter class could did do does each example for from had has have he her here his how if in into is it its may more must not of on only or page passage question should so some such than that the their them then there these they this those through to use using was we were what when where which will with would you your ' +
+    'answer card figure key lesson note notes remember section student study text topic unit kg mg km cm mm ml').split(' '));
+
+export function words(text, minimum = 2, limit = Infinity) {
+    const found = new Set();
+    for (const [word] of text.toLowerCase().matchAll(/\p{L}[\p{L}\p{M}\p{N}]*/gu)) {
+        if (word.length < minimum || common.has(word)) continue;
+        // Allow simple singular/plural matches without a dictionary or model.
+        found.add(word.length > 4 ? word.replace(/ies$/, 'y').replace(/(?<![siu])s$/, '') : word);
+        if (found.size === limit) break;
+    }
+    return found;
+}
+
+// Keep source offsets intact: a wrapped clause still needs to be an exact
+// quote. Do not join independent rows, headings, list items or equations.
+export function sentences(text) {
+    const result = [];
+    let start = 0;
+    for (const boundary of text.matchAll(/(?<=[.!?;])\s+|\r?\n/g)) {
+        const end = boundary.index;
+        const part = text.slice(start, end);
+        const next = end + boundary[0].length;
+        if (!boundary[0].includes('\n') && /(?:^\s*\d+|\b(?:p|pg|e\.g|i\.e))\.$/i.test(part)) continue;
+        if (/^[a-z ,]$/.test(text[end - 1]) && !part.includes('=') &&
+            /^[ \t]*(?:[a-z]{2,}\b|\d+(?:\.\d+)?\s+[a-z])/u.test(text.slice(next))) continue;
+        if (part.trim()) result.push(part);
+        start = next;
+    }
+    if (start < text.length) result.push(text.slice(start));
+    return result;
+}
+
+// Only a deliberately quoted task can act like the exact-topic field. Do not
+// guess which details to drop for free-form tasks like “explain simply”.
+export function requestedTopic(task = '') {
+    const match = /^\s*(?:please\s+)?(?:focus (?:only )?on|only (?:on|about)|(?:explain|cover|describe) only)\s+["“]([^"”\n]+)["”](?=\s*(?:[.!?]|$))/im.exec(task);
+    return match?.[1].trim() || '';
+}
+
+// Match across a PDF line wrap, but not across a sentence boundary. Return
+// the original spans (including internal whitespace), not normalized text.
+export function topicReading(passage, topic) {
+    if (!topic) return passage;
+    const key = text => text.toLowerCase().replace(/\s+/g, ' ');
+    const phrase = key(topic);
+    return sentences(passage).filter(line => !literalOffsets(key(line), phrase).next().done)
+        .map(line => line.trim()).join('\n');
+}
