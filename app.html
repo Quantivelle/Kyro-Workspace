@@ -4090,7 +4090,7 @@
             </div>
             <div class="doc-lab__body" id="labBody">
                 <div id="labSetup">
-                    <p>Read each passage in order, check figures and follow corrections. Each PDF is reviewed separately.</p>
+                    <p>Read each PDF in order, find chapters and compare notes with the original pages. Chapter detection works best with a contents page or numbered headings.</p>
                     <div class="doc-lab__picker">
                         <strong id="labSelection">No PDFs selected</strong>
                         <div class="doc-lab__buttons">
@@ -4116,6 +4116,8 @@
                             <option value="questions">Self-check questions</option>
                         </select>
                         <p class="doc-lab__hint" id="labFormatHint"></p>
+                        <label class="doc-lab__check"><input type="checkbox" id="labShort"> <span>Short passages: about 700 characters per note</span></label>
+                        <p class="doc-lab__hint" id="labShortHint">A few whole sentences per note, with PDF line wraps joined. Slower, but useful when a small installed model returns short or empty notes on long textbook pages. Notes carry less context than full-page notes.</p>
                         <label for="labTask">Instructions for each passage</label>
                         <textarea id="labTask" rows="2" aria-describedby="labTaskHint" placeholder="Explain the concepts and keep every worked example."></textarea>
                         <p class="doc-lab__hint" id="labTaskHint">Leave Exact topic blank to let the model explain terms using earlier definitions from the same PDF.</p>
@@ -4132,8 +4134,39 @@
                         <p id="labTokens"></p>
                         <p>The model counts each current passage once. Released text excludes checks, citations and rejected drafts. Wording can repeat the source.</p>
                     </details>
+                    <details class="book-guide" id="labGuide" hidden>
+                        <summary><span id="labGuideTitle">Chapters &amp; pages</span><span class="book-guide__count" id="labGuideCount"></span></summary>
+                        <div class="book-guide__body">
+                            <p class="book-guide__help" id="labGuideHint"></p>
+                            <form id="labPageForm" class="book-guide__controls">
+                                <label for="labFileNumber" id="labFileLabel">File</label>
+                                <input id="labFileNumber" type="number" min="1" value="1" required inputmode="numeric">
+                                <label for="labPageNumber">PDF page</label>
+                                <input id="labPageNumber" type="number" min="1" required inputmode="numeric">
+                                <button type="submit">Go</button>
+                                <button type="button" id="labLayout" hidden>Next layout warning</button>
+                            </form>
+                            <p class="book-guide__help" id="labPageHint" role="status"></p>
+                            <ol class="book-guide__list" id="labSectionList" aria-label="Textbook sections"></ol>
+                            <div class="book-guide__controls" id="labSectionNav" hidden>
+                                <button type="button" id="labEarlier">Earlier sections</button>
+                                <span class="book-guide__help" id="labSectionRange" role="status"></span>
+                                <button type="button" id="labLater">Later sections</button>
+                            </div>
+                        </div>
+                    </details>
+                    <p class="doc-lab__hint" id="labMarks" role="status" hidden></p>
                     <label class="doc-lab__report"><input type="checkbox" id="labFullReport">Include originals, evidence and checks in the download</label>
                     <div id="labGaps"></div>
+                    <section class="book-page" id="labPreview" aria-labelledby="labPageTitle" hidden>
+                        <div class="book-guide__controls">
+                            <h3 id="labPageTitle"></h3>
+                            <button type="button" id="labEnlarge" aria-pressed="false" hidden>Enlarge</button>
+                            <button type="button" id="labHidePage">Close page</button>
+                        </div>
+                        <p class="book-guide__help" role="status" id="labPageState"></p>
+                        <div class="book-page__image" id="labImage" tabindex="0" role="region" aria-labelledby="labPageTitle" hidden></div>
+                    </section>
                     <div id="labReader">
                         <div class="doc-lab__nav">
                             <button id="labPrev" type="button" aria-label="Previous block">
@@ -4148,9 +4181,17 @@
                             <button id="labMatch" type="button" hidden>Next match</button>
                             <button id="labFlag" type="button" hidden>Next issue</button>
                             <button id="labLimited" type="button" hidden>Next limited note</button>
+                            <button id="labUnmarked" type="button" hidden>Next unmarked</button>
+                            <button id="labSeePage" type="button" aria-controls="labPreview" hidden>View PDF page</button>
                         </div>
                         <p id="labPosition" class="sr-only" role="status" aria-atomic="true"></p>
+                        <p id="labPageWarning" class="doc-lab__warning" hidden></p>
                         <article id="labRecord" class="doc-lab__record" aria-label="Selected block"></article>
+                        <div class="doc-lab__task book-check" id="labCheck" hidden>
+                            <label for="labGrade">Your check for this block</label>
+                            <select id="labGrade" aria-describedby="labGradeHint"></select>
+                            <p id="labGradeHint" class="doc-lab__hint">Compare with the PDF. Mark the most serious issue first. Your marks label the downloads without changing the notes. New run or reload clears them.</p>
+                        </div>
                     </div>
                 </div>
             </div>

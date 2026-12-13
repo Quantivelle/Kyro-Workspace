@@ -7,12 +7,10 @@
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { localRuntime } from './gguf-runtime.mjs';
 import { SourceMemory } from '../assets/js/core/document-memory.js';
 import { DocumentJob, documentText } from '../assets/js/core/document-engine.js';
 import { pages, task, scoreStudy } from './retention-study.mjs';
-import { responseSchemas } from '../assets/js/core/document-checks.js';
 
 // Three labelled measurements at different depths in a dense sensor log.
 // Score raw drafts and released notes separately against the same answer key,
@@ -33,28 +31,6 @@ function measurementSheet(index) {
         lines.push(`Sample ${label} has a measured mass of ${mass} mg.`, trace());
     }
     return { text: lines.join('\n'), values };
-}
-
-async function localRuntime(t, writeLimit) {
-    const moduleFile = createRequire(import.meta.url).resolve('node-llama-cpp');
-    const { getLlama, LlamaChatSession } = await import(pathToFileURL(moduleFile));
-    const llama = await getLlama({ gpu: false, build: 'never', skipDownload: true });
-    t.after(() => llama.dispose());
-    const model = await llama.loadModel({ modelPath: process.env.KYRO_GGUF });
-    const context = await model.createContext({ contextSize: 8192, batchSize: 128, threads: 2 });
-    const session = new LlamaChatSession({ contextSequence: context.getSequence() });
-    const grammar = {};
-    for (const [phase, schema] of Object.entries(responseSchemas)) grammar[phase] = await llama.createGrammarForJsonSchema(schema);
-    const runtime = {
-        context: context.contextSize,
-        measure: text => model.tokenize(text).length,
-        infer({ phase, format = phase, prompt, output, signal }) {
-            session.resetChatHistory();
-            return session.prompt(prompt, { grammar: grammar[format], budgets: { thoughtTokens: 0 },
-                maxTokens: Math.min(output, phase === 'write' ? writeLimit : 96), temperature: 0, signal });
-        }
-    };
-    return { model, runtime };
 }
 
 // Independent provenance check for these synthetic fixtures. A partial or
@@ -160,7 +136,7 @@ test('one resident GGUF model reads, writes, checks and revisits a corrected pas
 }, async t => {
     const sheets = Number(process.env.KYRO_GGUF_SHEETS || 0);
     assert.ok(Number.isSafeInteger(sheets) && sheets >= 0 && sheets <= 1000);
-    const { model, runtime } = await localRuntime(t, sheets ? 256 : 192);
+    const { model, runtime } = await localRuntime(fn => t.after(fn), sheets ? 256 : 192);
     const source = new SourceMemory();
     const page = (number, text) => source.addPage({ file: 1, name: 'Motion', page: number, text });
     page(1, 'Average speed is defined as distance divided by travel time. A car travels 120 km in 2 hours.');
@@ -220,7 +196,7 @@ test('one resident GGUF model reads, writes, checks and revisits a corrected pas
 test('earlier meanings, conditions and revised facts in later study notes', {
     skip: (!process.env.KYRO_GGUF || process.env.KYRO_GGUF_STUDY !== '1') && 'Set KYRO_GGUF and KYRO_GGUF_STUDY=1'
 }, async t => {
-    const { model, runtime } = await localRuntime(t, 256);
+    const { model, runtime } = await localRuntime(fn => t.after(fn), 256);
     const tokens = lines => model.tokenize(lines.filter(Boolean).join('\n')).length;
     const gapTokens = tokens(pages.slice(5, 13));
     assert.ok(gapTokens > 8192, 'The intervening observations must exceed a full context');
@@ -265,7 +241,7 @@ test('earlier meanings, conditions and revised facts in later study notes', {
 test('the released table preserves all cells, row associations, units, repetitions and precision', {
     skip: (!process.env.KYRO_GGUF || process.env.KYRO_GGUF_TABLE !== '1') && 'Set KYRO_GGUF and KYRO_GGUF_TABLE=1'
 }, async t => {
-    const { model, runtime } = await localRuntime(t, 256);
+    const { model, runtime } = await localRuntime(fn => t.after(fn), 256);
     const lines = ['Sample | Length | Mass'];
     for (let i = 0; i < 24; i++) {
         const label = `C${String(i + 1).padStart(2, '0')}`;

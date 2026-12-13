@@ -9,8 +9,18 @@ const pageId = (file, page) => `D${file}:P${page}`;
 // ceiling. Allow at most six full groups of twelve, leaving room for a
 // retry of each. A self-check instead starts with one statement at a time.
 const STATEMENTS_PER_BLOCK = 72;
-export function* splitSource(text, limit, perStatement = false) {
+// A short passage is a few whole sentences, not a single PDF line. Keep the
+// reading large enough to carry an idea and small enough that a 0.5B model can
+// still answer inside a 512-token reply instead of stalling on a whole page.
+export const SHORT_PASSAGE_BYTES = 700;
+const SHORT_PASSAGE_STATEMENTS = 4;
+export function* splitSource(text, limit, perStatement = false, shortBytes = 0) {
     if (!Number.isSafeInteger(limit) || limit < 4) throw new RangeError('Invalid source budget');
+    if (shortBytes) {
+        if (!Number.isSafeInteger(shortBytes) || shortBytes < 4) throw new RangeError('Invalid source budget');
+        yield* shortGroups(text, limit, Math.min(shortBytes, limit));
+        return;
+    }
     const width = perStatement ? 1 : STATEMENTS_PER_BLOCK;
     // Keep the boundary until we actually see the next statement. This
     // preserves separators, trailing space and exact offsets on repeated rows
@@ -26,6 +36,41 @@ export function* splitSource(text, limit, perStatement = false) {
         used++;
     }
     yield* byteSlices(text, limit, start, text.length);
+}
+
+// statementSpans() ends a statement at every PDF line break, so grouping a few
+// of them joins wrapped lines back into sentences while preserving exact
+// offsets. A group never crosses the block ceiling either.
+function* shortGroups(text, limit, maxBytes) {
+    let start = 0, end = 0, used = 0, count = 0;
+    for (const span of statementSpans(text)) {
+        const size = byteLength(text.slice(span.start, span.end));
+        if (count && (used + size > maxBytes || count >= SHORT_PASSAGE_STATEMENTS)) {
+            yield* byteSlices(text, limit, start, end);
+            // Keep the separator before the next statement in the next group:
+            // every part must join back into the original page byte for byte.
+            start = end;
+            used = 0;
+            count = 0;
+        }
+        end = span.end;
+        used += size;
+        count++;
+    }
+    // statementSpans() ends the last span before trailing whitespace, so a
+    // final slice must still carry the page's exact tail. Never yield a
+    // whitespace-only block just to reach it.
+    if (end < text.length) end = text.length;
+    if (end > start && text.slice(start, end).trim()) yield* byteSlices(text, limit, start, end);
+}
+
+function byteLength(text) {
+    let bytes = 0;
+    for (const ch of text) {
+        const cp = ch.codePointAt(0);
+        bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+    }
+    return bytes;
 }
 
 // Bound even a single uninterrupted line. Prefer a paragraph/line boundary,
@@ -60,9 +105,10 @@ export class SourceMemory {
     blocks = new Map();
     gaps = [];
 
-    constructor(blockBytes = 2800, { perStatement = false } = {}) {
+    constructor(blockBytes = 2800, { perStatement = false, shortBytes = 0 } = {}) {
         this.blockBytes = blockBytes;
         this.perStatement = perStatement;
+        this.shortBytes = shortBytes;
     }
 
     addPage({ file, page, name, text = '', error = '' }) {
@@ -74,7 +120,7 @@ export class SourceMemory {
         const problem = error || (text.trim() ? '' : 'No selectable text. Check this page for images or scans.');
         if (problem) this.gaps.push(Object.freeze({ file, page, name, problem }));
         if (text.trim()) {
-            for (const part of splitSource(text, this.blockBytes, this.perStatement)) {
+            for (const part of splitSource(text, this.blockBytes, this.perStatement, this.shortBytes)) {
                 const id = `${key}:B${ids.length + 1}`;
                 ids.push(id);
                 this.blocks.set(id, Object.freeze({ ...part, id, file, name, page, index: ids.length - 1 }));

@@ -194,11 +194,15 @@ Next work:
 - **Relevance:** the margin detector can miss irregular running headers or mistake a repeated title for a header. The optional topic filter matches a literal phrase within a sentence, not synonyms, implied references, crossings between blocks or meaning. Ordinary free-form tasks still depend on the model.
 - **Retention:** the lab can connect some explicit English definitions to later named examples. It does not understand arbitrary synonyms, unlabelled exceptions, general pronouns, chains of inferences or changes of sense. The detailed retry can be a transcription rather than an explanation. Limited notes may omit coded sequences or cover only measurements and one condition. Narrow synthetic keys do not substitute for independent classroom marking.
 - **Scale:** measured primary and released tokens are sums across local passes. They do not imply a larger context, one-shot generation, originality, diversity or accuracy. Short structured self-checks are much easier than synthesizing long prose. Memory still grows with the document; the experiments do not establish viable latency on student hardware.
+- **Chapters:** a printed contents list is not proof of a chapter's physical start. The matcher needs at least two labels, a consistent folio offset or explicit headings. Damaged numerals, unusual contents layouts, books without either, or a page whose header resembles prose can yield no boundary, an estimated page or a wrong one. Labels never affect prompts or coverage, but a student can still land on the wrong page. Treat the PDF page number and the printed page number as different.
+- **Page reference:** only one page is decoded at a time, at a capped bitmap size, and it is released on close or navigation. On a very low-memory phone, zlib/page rendering can still fail or be slow; the panel then shows an actionable message and keeps the text reader. The image is not analyzed and forms/links are deliberately disabled. A page number typed by the student is physical, not the printed folio.
+- **Review warnings and marks:** both warning kinds are page-level text heuristics. A flattened fraction warning can fire on many legitimate mathematics pages (93 here), and damage detection can miss missing glyphs if the text layer silently drops them. Marks are one person's judgement on released blocks in one tab; they are ungraded, unrestricted and not evidence of correctness. "Explanation" availability is based on source-wording and limited-result flags, not an independent judgement of quality.
+- **Evaluation scope:** the key covers three editions, 27 claims and chapter starts. It cannot detect an omission that was never keyed, a subtly changed relationship that keeps the same words, or a genuine explanation phrased like the source. `needsIndependentMark` is deliberately unmarked. There is no completed full-book AI run or browser-model result in this increment.
 - **Separate legacy issue:** in a controlled PDF fixture, the standard Extract path attempted a same-origin image load for text resembling an image tag. The lab rendered the same input as plain text without a request. Review the existing extraction renderer separately; no change to its sanitization in this experiment.
 
 ## 5. Next steps
 
-1. **Independent evaluation:** keep the lab opt-in. Test an unseen student PDF, the student's actual task and an installed browser model on target hardware. Grade incorrect, missing and withheld statements separately. Measure original explanations apart from exact transcriptions and repetitive question forms. Do not broaden the rollout on synthetic scores alone.
+1. **Independent evaluation:** keep the lab opt-in. Source-page boundaries and selected claims are now keyed for three real Class 9 editions. Still test an unseen student PDF, the student's actual task and an installed browser model on target hardware; compare chapter labels, page warnings and manual marks with a teacher's own review. Grade incorrect, missing and withheld statements separately. Measure original explanations apart from exact transcriptions and repetitive question forms. Do not broaden the rollout on synthetic scores alone.
 2. Keep the existing cloud workflow available. Wait for separate approval before starting `NoteTaker` or its storage integration.
 3. In parallel only if requested, prepare the `AIChatInterface` extraction plan and provider-client boundary.
 4. Add focused tests before changing storage or transport behavior.
@@ -223,6 +227,89 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-12 — Long document lab: short passages for a small on-device model
+
+**Changes**
+
+- Added an optional **Short passages** control to on-device AI notes (off by default, disabled in source review). It groups the reader's statement spans into units of at most four statements or about 700 UTF-8 bytes, whichever comes first, and still respects the 2,800-byte block ceiling. Units keep the page's exact bytes and UTF-16 offsets, so quotations, corrections, page references and the PDF viewer continue to address the original text; PDF line wraps stay inside a unit instead of becoming separate blocks. Self-check questions keep their one-statement behaviour and do not combine with this option.
+- Added a finished-run status for the common small-model outcome: when more than half of a job's passages produced no draft, the lab now says **Most passages produced no study note** and suggests a larger installed model, a shorter PDF or Source review instead of reporting a quiet success.
+- Extended the development harness: `KYRO_TEXTBOOK_SHORT=1` reads a slice into short passages, the JSON summary reports `short`, and the study harness keeps `shortBytes` through a page slice.
+
+**Real on-device slice trials**
+
+Same model, reader, 4,096-token window and 512-token writer as the negative trial above. Qwen3 0.6B Q4_K_M (`ac2d9771…524a`), two threads, greedy constrained JSON. These are single-page slices, not chapter or book runs.
+
+- **Grouped short passages**, Economics page 15: 12 blocks, **4 released**, 6 withheld, 1 with no draft, 8 flagged, 4 source-wording notes. 50 passes, 635 primary / 228 released / 228 restated measured tokens, peak 765, 358 s, 1.44 GB high-water mark, digest `e6b0ad77c546…`.
+- **Single-line fragments** (experiment, not the shipped mode): the same page split at every physical line gave 45 blocks, 16 released (15 source-wording), 26 withheld, 1 with no draft, 101 passes, 646/147/130 tokens, 472 s. The released notes were line fragments such as a wrapped clause, so this was rejected as output quality even though more blocks passed the gate.
+- **Page-sized notes** from the earlier fair-budget slice were 7 blocks over pages 15–19 with 1 released. Normalised per page, short passages released about 4 notes where page-sized blocks released about 0.2.
+
+**Reading:** shorter writing units do raise coverage on this device: the model stops returning nothing for most pages, and the release gate accepts more blocks. They do **not** produce better explanations with this model. Every note released from the grouped run repeated source wording, the one keyed claim on the page was still withheld, and six blocks were withheld for failed checks. Short passages are therefore an optional completeness fallback for a very small installed model, not evidence of real textbook notes. A larger model or a better writer remains the open problem.
+
+**Browser checks**
+
+- New scripted-adapter check (`book-short.mjs`, not committed): Short passages was disabled with AI off, enabled with AI on, and a one-page PDF with ten printed lines became 3 blocks instead of 1 full-page block; all 3 released with the adapter, and **New run** left the option unchecked. A separate mixed-notes probe confirmed the new **Most passages produced no study note** status and its suggestion text.
+
+**Regression checks**
+
+- `node --test tests/*.cjs` — **193/193**, including a lossless short-passage test (wrapped lines kept in one unit, exact bytes and offsets, block ceiling, invalid budget) on top of the 192 from the chapter-review work. `git diff --check` passes. No new dependency, storage key, CSP change or network request.
+
+**Limits**
+
+- The short-passage trial is one page on one book. It cannot show that the option helps on Science or Mathematics, where tables and formulas dominate, and it does not fix explanation quality: all four released notes copied the source.
+- Short passages multiply the number of model passes (12 short blocks instead of the single page-sized block on page 15, so the same page costs about twelve writing attempts), so a whole book would take proportionally longer. There is still no low-end-browser or 2–4 GB device measurement.
+
+### 2026-12-12 — Long document lab: chapter review on real Class 9 textbooks
+
+**Changes**
+
+- Added **Chapters & pages** to the Long document lab. It reads a named contents page, wrapped rows and dot leaders, then matches printed page numbers to physical PDF pages using repeated running titles and footers. A nearby real heading wins over arithmetic; otherwise the page is labelled **Estimated**. Without a contents list it uses explicit edge headings, and with neither it reports one unlabelled section. Chapter labels are navigation only: they are not evidence, are not added to AI notes and never skip a page or change coverage.
+- Added a one-page PDF reference. **View PDF page** opens only the current block's file on demand, always uses the files the job was opened with, and marks older notes as a different selection instead of rendering the new PDF behind them. It draws one page to a capped canvas with no annotation, link or form layer, and aborts/destroys the worker on close, selection change, New run or stop. A page with no extracted text can be viewed for comparison while the block reader is hidden. It is not OCR: the page image never enters the source text or the model.
+- Added a release-gated review snapshot. It counts pages, pages without study text, margin-only blocks, released/withheld/no-draft blocks, source-wording restatements, limited results and two warning kinds: characters touching words (**damaged text**) and formulas spread over several lines (**possible flattened fractions**). A run of separator control characters between lines is not damage. The earlier warning treated separator runs as damage and reported 92 Science pages and 93 Mathematics pages as risky; those counts are now separated. Real counts: Economics 0, Mathematics 93 formula pages / 0 damaged, Science 16 formula / 5 damaged.
+- Added **Your check for this block** after a finished on-device job. One mark per released block: clear explanation, accurate facts only, missing detail or incorrect. "Clear, accurate explanation" is unavailable when the released body repeats source wording or is a limited/question result. A mark labels the reader and downloads only; it cannot release a withheld draft, clear a flag or alter notes, counts or prompts. Marks live in the tab and disappear with the job.
+- The download now always ends with the review summary (chapters, warnings, counts, marks). **Include originals, evidence and checks** still adds the full appendix. Chapter titles remain out of AI study text.
+- Fixed a real-book margin problem found on the first NCERT PDFs: a page carrying only a paired publisher stamp (`© …` followed by `not to be republished`) was counted as readable source text. The lab now treats that pair as an edge margin inside the reading, keeps the complete original page and all block offsets, and still keeps an unpaired credit line or an interior notice. This recovered 37 stamp-only pages across the four books as pages without study text instead of lesson text.
+- Added a development-only evaluation harness. `tests/evaluate-textbook.mjs` checks a local PDF through the real reader and job; `tests/textbook-key.mjs` stores physical chapter starts and 27 selected claims for three editions, each with page, UTF-16 offsets, a SHA-256 prefix of the unmodified span and a criterion. A claim only counts at that page, block and offset. A released body that copies the primary is **source wording**, not explanation; different wording is **needsIndependentMark** (neither an automatic pass nor fail); a flattened fraction is **checkPrintedFormula** and is never guessed. Statuses also distinguish pending, withheld, no draft, outside topic, corrected reading, split span and a changed edition.
+
+**Real source review**
+
+Four complete Class IX PDFs from a public mirror of NCERT books, read with the vendored pdf.js in Node. Hashes were recorded before evaluation and are not committed. These are source-only jobs: no model was run for this table.
+
+| Book | Pages | Blocks | Ready | Flagged | Pages without text | Sections | Chapters match key |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| Economics | 68 | 88 | 86 | 2 | 3 | 5 | yes (4/4, pages 15, 30, 43, 56) |
+| Science | 232 | 312 | 308 | 6 | 4 | 17 | yes (15/15) |
+| Mathematics | 356 | 377 | 343 | 43 | 30 | 19 | yes (15/15; chapter 1 page estimated) |
+| Contemporary India | 73 | 97 | 95 | 2 | 3 | 8 | not keyed |
+
+- All three keyed editions matched the hand-located chapter starts (`boundariesMatch: true`). Economics recovers the damaged `CHATPER 1` contents row. The 27 claims were all still present at their recorded offsets. In source-only mode 25 return `sourceOnly` and the two printed fractions (`average speed = …` and `P(scoring …) = …`) return `checkPrintedFormula`; the harness refuses to credit a fraction that the text layer flattened.
+- Page warnings: Science 5 damaged pages (real control characters touching words) and 16 possible formulas; Mathematics 93 formula pages and no damage. Economics none. The 93 Mathematics pages are a warning to compare formulas in the PDF, not 93 errors.
+- Reading time and peak Node memory: Economics 1.6 s / 135 MB, Science 10.6 s / 244 MB, Mathematics 5.3 s / 157 MB, Contemporary India 3.3 s / 225 MB. A single page bitmap is rendered only on request; this table does not include the model or a browser.
+
+**Real on-device trial (negative)**
+
+- A full-book CPU run used Qwen3 0.6B Q4_K_M (SHA-256 `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`), two threads, greedy constrained JSON, detailed notes, the same reader, a 4,096-token window and a 256-token writer. It visited all 88 blocks in 3,707 s. Only **3 blocks released** a study body (274 measured tokens, every one matching source wording); 11 drafts were withheld and **72 blocks had no draft** (2 of them margin-only). All 18 keyed claims failed to reach the reader: 17 had no draft, one was withheld. 473 passes, peak 1,111 measured tokens, 1.52 GB process high-water mark.
+- The first run also used the old harness cap of 96 output tokens for **every** non-`write` step, including grouped recovery notes. That was a harness limit, not an engine or model limit, so the result above cannot be blamed on the model alone. `tests/gguf-runtime.mjs` now applies the 96-token short cap only to `check` and `comparison` formats; note, question and recovery formats receive the writer budget.
+- A targeted rerun used pages 15–19 (7 blocks) with 512 writer/recovery tokens and the same window: 330 s, 4 written, 3 withheld, **1 released** (49 source-wording tokens), 3 blocks with no draft. Of the 5 keyed claims on those pages, 3 had no draft and 2 were withheld. 36 passes, peak 1,266 tokens, 1.43 GB high-water mark. `KYRO_TEXTBOOK_PAGES=15-19` reproduces the range; the run reports `slice: true` and no boundary verdict.
+- **Reading:** on this real textbook, with this 0.6B model, the release gate almost never accepts a note and no keyed claim was released. Chapter navigation and the review counts worked; the failure is in writing/coverage, not in finding the pages. The passages are roughly 1,300–2,700 characters and the model often returned an empty or malformed draft, too little content, or claims the checks rejected. A larger installed model, smaller writing groups, or a higher writer budget are the next things to test. This is not evidence that every on-device model fails, and previous synthetic successes are not evidence for real textbook notes.
+
+**Browser checks**
+
+- Chromium 141 against the real Economics PDF at 1280×900 and 360×740. Opened the chapter list, jumped to Chapter 2, rendered PDF page 30 to a 1029×1456 canvas, closed it, jumped by page number, viewed the blank first page as a comparison image, and downloaded both the short and full reports. Checked chapter names, page ranges, `Estimated` flags, warning text and the absence of marks in source review.
+- The 360 px layout had no sideways scrolling, a 44 px summary target and a page image that stayed inside the panel. A 640×450 viewport (approximating 200% zoom) also had no overflow. Keyboard: Enter opened the disclosure, Enter on a section moved focus to the block selector, View PDF page focused Close and closing returned focus to the opener. Reduced motion and `lite` mode were active; the panel adds no animation.
+- With a scripted installed `LanguageModel` adapter, AI mode released three sample blocks and enabled the grade control. Source-wording notes disabled "Clear, accurate explanation"; marks followed their block across Next/Previous, the short download included both marks and the review summary but no originals, and reloading left no guide or marks. This exercises the release gate and UI, not real browser inference.
+- A non-PDF file ended with an actionable status, no chapter panel, no page view and no page errors. No external requests were made.
+
+**Regression checks**
+
+- `node --test tests/*.cjs` — **192/192**, including 16 new tests: chapter intervals from contents/folios/headings and multiple files; warning separation; release-gated marking and export isolation; paired stamp trimming with offsets, interior text and prompts; and offset/digest claim marking with split spans, withheld, pending, outside, corrected and formula states.
+- `git diff --check` passes. No new dependency, storage key, provider endpoint, CSP change, analytics or network request. No PDF, model weight or answer key text is shipped.
+
+**Limits**
+
+- Chapter detection is a heuristic over the extracted text layer. Scans, unusual layouts, damaged numerals and books without a contents page or headings can produce missing or estimated boundaries; 30 Mathematics pages had no selectable text at all.
+- The evaluation key covers three editions and 27 claims. It checks those claims and chapter starts, not every omission, relationship, exception or explanation, and it does not prove accuracy on an unfamiliar edition.
+- The only completed full-book on-device trial released 3 of 88 blocks and none of the keyed claims; a fair-budget 7-block slice released 1. There is still no installed-browser or low-end-device performance evidence, and image-only pages, diagrams and scanned formulas are not read.
 
 ### 2026-12-12 — Long document lab: fidelity and measured output
 
