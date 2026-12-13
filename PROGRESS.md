@@ -4,7 +4,7 @@
 >
 > **Project phase:** Local long-document research prototype
 >
-> **Application code changed in this update:** Yes — Long document lab accuracy, citations and separation of study material from source reports (see §7)
+> **Application code changed in this update:** Yes — source-bound semantic retention in the experimental Long document lab (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -191,12 +191,13 @@ Next work:
 - **Availability / speed:** only a compatible *already installed* browser `LanguageModel` can write AI notes. Browser availability and throughput are not established on real student devices. Source review is useful without AI but is not AI generation. There is no shipped GGUF runtime.
 - **Completeness:** this is English text-layer processing, not OCR. Missing content inside an apparently readable page, reading order, tables, diagrams and math layout may escape detection. The source, records and export consume device RAM. Stop while opening a PDF restarts extraction; a pause after inventory preserves completed blocks in this tab only.
 - **Quality:** the original scripted material substitution is now caught, but these are checks, not proof. The same model reviews its own output. It may omit facts or approve unsupported claims. Conservative checks can flag a valid paraphrase or withhold a whole draft over one problem. Long tasks, malformed responses and uncertain corrections can still leave unresolved blocks. Use the originals in the full report for review.
-- **Relevance:** the margin detector can miss irregular running headers or mistake a repeated title for a header. The optional topic filter matches a literal phrase within a sentence, not synonyms, implied references, crossings between blocks or meaning. Ordinary free-form tasks still depend on the model. No new cross-window retention method has been introduced.
+- **Relevance:** the margin detector can miss irregular running headers or mistake a repeated title for a header. The optional topic filter matches a literal phrase within a sentence, not synonyms, implied references, crossings between blocks or meaning. Ordinary free-form tasks still depend on the model.
+- **Retention:** the lab can connect some explicit English definitions to later named examples. It does not understand arbitrary synonyms, unlabelled exceptions, general pronouns, chains of inferences or changes of sense. Ambiguity or a strict wording check can withhold useful work. Dense measurement notes can retain individual results but miss surrounding explanations or trace data. The synthetic notebook is not a student PDF or an independent classroom evaluation.
 - **Separate legacy issue:** in a controlled PDF fixture, the standard Extract path attempted a same-origin image load for text resembling an image tag. The lab rendered the same input as plain text without a request. Review the existing extraction renderer separately; no change to its sanitization in this experiment.
 
 ## 5. Next steps
 
-1. **Await approval before starting semantic retention research.** Next, evaluate the local engine on independently annotated long study material with a real model. Measure fact and condition retention, attribution, unsupported additions, corrections and usable output tokens separately from traversal and withheld drafts.
+1. **Semantic retention study:** see §7 for the comparison on identical annotated material and local weights. Keep this opt-in. The next useful evaluation is an unseen student PDF and the student's actual task, scoring missing, wrong and withheld statements separately. Do not broaden the rollout on the synthetic results alone.
 2. Keep the existing cloud workflow available. Wait for separate approval before starting `NoteTaker` or its storage integration.
 3. In parallel only if requested, prepare the `AIChatInterface` extraction plan and provider-client boundary.
 4. Add focused tests before changing storage or transport behavior.
@@ -222,6 +223,47 @@ The next phase is complete when:
 
 ## 7. Change log
 
+### 2026-12-12 — Long document lab: semantic retention across windows
+
+**Done**
+
+- Added a source-only meaning index within each PDF. A later exact use of an explicitly defined term can bring its predicate and a named restriction, not an unrelated paragraph or another model draft, into the writer and reviewer. **Exact topic** keeps its literal boundary. Source review remains non-AI.
+- For simple assignments to a named subject, the writer can state what the definition implies for that subject. Otherwise it can explain the term inline. Check the subject and complete predicate, including conditions, and the primary citation. An explanation on the wrong subject, a detached glossary, a stale measurement or a missing exception is not sufficient. No new weights, remote inference, storage or replacement of the cloud workflow.
+- Track both the meaning and any separately named restriction as dependencies. Revisit uses on a correction and reconcile newly introduced terms and ambiguity. A conflicting source can withdraw an otherwise reviewed note. **Next linked note** visits released results, with expandable source wording. The full audit identifies the source IDs separately from the study text.
+- Added a bounded retry for a single restriction with multiple labelled measurements. The model writes the condition, observations and citation in separate fields. The condition and measurements have to survive in the answer itself; neither a citation nor the ledger can supply a missing answer. Strengthened checks for swapped exceptions and unsupported explanations appended to a real statement.
+
+**Controlled comparison**
+
+- The same 20-page synthetic field notebook, task and hand-authored key were used on the merged engine (`62e23d2`) and the revised engine. The notebook has 9,025 tokens. Eight intervening ground-cover surveys alone have 8,876 tokens, exceeding the model's 8,192-token context. One application precedes this gap and six follow it. Much of the length is coded observations, not ordinary prose. The fixture informed development; this is not a held-out evaluation.
+- Qwen3 0.6B Q4_K_M on CPU, two threads, greedy constrained JSON, fresh history per pass, maximum 256 writer / 96 reviewer tokens. Same local GGUF (SHA-256 `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`). See [architecture §5.5](ARCHITECTURE.md#55-long-document-lab-experimental) for reproduction. Scores below count final model text only. Neither traversal, flag messages, original text in the report nor evidence count as notes.
+
+| Field notebook | Merged | Inline explanations | Named consequences + inline fallback |
+| :--- | ---: | ---: | ---: |
+| Blocks checked / drafted / released, of 20 | 20 / 16 / 6 | 20 / 20 / 11 | 20 / 20 / 11 |
+| Tokens in selected drafts / released notes | 719 / 165 | 578 / 261 | 581 / 264 |
+| Released definitions on their own pages | 3/4 | 3/4 | 3/4 |
+| Released examples explaining their term | 0/7 | 7/7 | 7/7 |
+| Of those, explicit consequences for a named sample | 0 | 0 | 5 |
+| Attached exceptions / corrected uses, released | 0/6 · 0/3 | 6/6 · 3/3 | 6/6 · 3/3 |
+| Correctly labelled masses, drafted / released | 8/16 · 2/16 | 14/16 · 4/16 | 14/16 · 4/16 |
+| Verbatim damp-filter restrictions, drafted / released | 2/8 · 1/8 | 7/8 · 2/8 | 7/8 · 2/8 |
+| Local passes / peak measured prompt + reply | 67 / 1,495 | 69 / 1,495 | 69 / 1,495 |
+| Processing seconds | 605 | 624 | 634 |
+
+- The first revision used parentheses for all seven applications. Added a distinct test for an explicit consequence. The later run retained five consequences plus two parenthetical explanations. For example: “Sample Lotus has an amber tag, so Sample Lotus needs 18 minutes of shade unless the lid is sealed.” The edit was to page 1, after the examples had been read. Only page 1 and its uses on pages 5, 14 and 18 needed a second visit. Every original passage reached a writer. The final 634 s rerun reproduced all eleven released bodies from the 642 s run. It checked every selected draft against the actual model reply on its current visit and confirmed **3/3** changes from 12 minutes in the earlier drafts to 18 in the released examples. The peak process size was about 1.76 GiB including model and native runtime, not a browser memory estimate.
+- Manual inspection found an unsupported explanation about recovering from a game in a merged-engine note on rest intervals. The revised note kept the actual six-hour pause and rain exception; no similar addition stood out in the eleven released notes. Two releases repeated their entire effective page verbatim, and the others also reused source wording. No keyed swapped subjects or obsolete quantities in the release. The similar, unrelated brass tag was **withheld**, not a successful control answer. The answer key alone would not catch the original invented sports explanation.
+- Nine blocks still withheld: six measurement pages, the standalone infiltration explanation, the brass tag and the erratum itself. Source memory can still use the actual infiltration definition and apply the edit. Only two of eight survey pages supplied usable measurements. Their **Condition and measurements only** label identifies limited coverage; the results say nothing about retention of every trace. Reviewer failures included echoing valid results as objections and responses that could not be checked. Rejected a more permissive review prompt that accepted a deliberately reversed restriction and wrong mass.
+
+**Verification and regressions**
+
+- `node --test tests/*.cjs`: **135 passed, 0 failed**, including 26 new tests for the key, recall, corrections, attribution, negative examples, citation support and measurement recovery. Included the new module in the lab's no-network/no-storage check. `node --check` on changed modules and tests, `git diff --check` clean. The scripted 515-block test still flagged both planted mistakes; its 122,904 input and 107,544 draft **words** are not real inference.
+- **Separate real-model check:** two synthetic school booklets, 11 short pages in all, task “Make simple revision notes for my class.” The same club's coral stamp meant 11 library passes in one file, 3 notebooks in the other. Both examples kept the right condition. A separate exception changed from winter to spring; the hikers' note updated too. Initially 5/11 were released, **including an error**: the writer repeated a reviewer’s invented description of the stamp. Added a check for feedback labels and copied unsupported review sentences, even when the next review passes. The rerun withheld that note, retaining all three correct links: **4/11** releases, 46 passes. Transpiration and the unrelated sticker still failed. This small transfer check tests isolation, not document length. The same false release was also tested with a simulated browser model at 320px and desktop widths.
+- **Older sensor regression, real CPU:** an experimental retry that treated single letters like names dropped released measurements from the merged engine's 6/24 to **0/24** despite 24/24 correct draft assignments. Retained the ordinary full-label retry for short IDs and restricted the new path to distinct names. The 9,360-token rerun restored **6/24** with the right samples in released notes, not an improvement over the reference. 24/24 in drafts, two verbatim restrictions in the release, 10/10 written and checked, 3/10 ready, 614 draft vs 124 released tokens, 35 passes, peak 1,542 tokens, 564 s. The two-page smoke test also released the corrected example (120 km in 3 hours) and withheld the erratum. The review requirement was not relaxed.
+- Reproduced and fixed an edit that reordered two disagreeing definitions, causing an intervening use to lose the warning. Lookup now checks physical order before choosing the longest name. Tests also reject a quote supported only by words in an earlier definition, a conclusion drawn from a negative observation, and two glosses on one occurrence instead of one on each subject.
+- Chromium 141 with generated PDFs (8 + 2 pages) and a **simulated** browser `LanguageModel`: 320×568, 360×640, 640×425, 1280×850 and 200% CSS zoom, lite and reduced motion. Checked keyboard navigation and focus, corrected meaning and restriction evidence, same-name isolation, Next linked note, one deliberately wrong answer withheld, both downloads, limited-scope labels, exact topic, source review, pause/resume and a private model failure. No horizontal overflow, page errors, external requests, unclosed sessions or changes to unrelated local storage. This did not test a live provider or an installed browser model.
+
+**Bugs / next task:** see §4.8. The gain is for explicit English definitions and strongly constrained use patterns. It is not proof of general semantic reasoning, a bigger context or 100,000 tokens of new writing. Test a separate, independently marked classroom document and measure false releases as well as false rejections before expanding use.
+
 ### 2026-12-12 — Long document lab: accuracy fixes
 
 **Reported:** unrelated material appeared in the results. Reproduced with two short PDFs sharing a class header: a history block became support for a science passage, page labels were detected as figures, and an unrelated sentence with “The” as its citation passed an otherwise empty model review.
@@ -245,7 +287,7 @@ The next phase is complete when:
 - **Why two retry paths:** with just the short-response retry, 10/10 blocks of the synthetic sensor test had drafts with 24/24 mass/unit pairs, but only the speed example passed review (0/24 released). Asking for a literal condition after *any* failure raised releases to 3/10 but broke the draft gate: 8/10 drafts, 18/24 pairs in drafts and 6/24 released. A truncated answer cannot identify a specific missing condition. The retry now distinguishes an unparseable initial response from a parsed draft with an omitted restriction. Simulated Chromium and adapter tests exercise both cases, including a malformed answer for a passage containing a restriction.
 - **Dense sensor regression:** Qwen3 0.6B Q4_K_M with `KYRO_GGUF_SHEETS=8`, the original 8,192-token context and short decode caps. 9,360 source tokens, 10/10 blocks drafted and checked, 35 local passes, peak measured prompt + reply 1,542 tokens. 614 draft tokens contained all 24 expected mass/unit pairs on the right pages. **Only 3/10 drafts passed** (corrected example and two logs): 124 released tokens, **6/24** mass/unit pairs. Seven were withheld, not treated as correct or filled in from the source. The optional test now fails if a sensor run retains no expected pair in *released* notes, in addition to the existing draft gates. These numbers do not score correct sample attribution or meaning.
 
-**Bugs / next task:** see §4.8. Dense material can still yield very sparse AI output. Test with an affected study PDF and the student's actual instructions if available. The separate cross-window semantic retention research is awaiting approval.
+**Bugs / next task:** see §4.8. Dense material can still yield very sparse AI output. Test with an affected study PDF and the student's actual instructions if available. The separate cross-window semantic retention research was subsequently approved.
 
 ### 2026-12-12 — Long document lab (experimental)
 

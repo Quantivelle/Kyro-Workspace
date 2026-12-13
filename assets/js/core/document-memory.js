@@ -1,3 +1,4 @@
+import { DefinitionIndex, definitionSources } from './document-definitions.js';
 import { literalOffsets, marginReadings, words } from './document-passages.js';
 
 // The source is immutable. In particular a later erratum changes the reading
@@ -119,8 +120,9 @@ export class KnowledgeMemory {
     #readings = new Map();
     #seen = new Set();
 
-    constructor(source) {
+    constructor(source, { definitions = false } = {}) {
         this.source = source;
+        if (definitions) this.definitions = new DefinitionIndex();
         this.#base = marginReadings(source);
     }
 
@@ -238,7 +240,19 @@ export class KnowledgeMemory {
             this.changes.get(id).push(Object.freeze({ ...edit, offset, source: block.id }));
             changed.add(id);
         }
+        for (const id of changed) {
+            if (id !== block.id && this.#seen.has(id)) {
+                this.definitions?.learn(this.source.blocks.get(id), this.reading(id), true);
+            }
+        }
+        this.definitions?.learn(block, this.reading(block.id));
         return changed;
+    }
+
+    recall(block) {
+        const result = this.definitions?.recall(block, this.reading(block.id)) || { definitions: [] };
+        const uncertain = definitionSources(result.definitions).find(id => this.concerns.has(id));
+        return uncertain ? { definitions: [], problem: `Check the possible correction to the definition in ${uncertain}.` } : result;
     }
 }
 
@@ -262,6 +276,10 @@ export class GenerationMemory {
         const record = this.entries.get(id);
         if (record.conflict) return;
         record.conflict = witness;
+        for (const dependent of this.#usedBy.get(id) || []) {
+            const user = this.entries.get(dependent);
+            if (user.definitions?.some(d => d.id === id || d.conditionId === id)) user.flags.push(`Check the conflicting source of a definition in ${id}.`);
+        }
         record.flags.push(id === witness ? 'Check for conflicting statements in this passage.'
             : `Possible conflict with ${witness}. Compare the two sources.`);
     }

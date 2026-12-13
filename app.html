@@ -4110,7 +4110,8 @@
                     </div>
                     <div class="doc-lab__task" id="labTaskWrap" hidden>
                         <label for="labTask">Instructions for each passage</label>
-                        <textarea id="labTask" rows="2" placeholder="Explain the concepts and keep every worked example."></textarea>
+                        <textarea id="labTask" rows="2" aria-describedby="labTaskHint" placeholder="Explain the concepts and keep every worked example."></textarea>
+                        <p class="doc-lab__hint" id="labTaskHint">Leave Exact topic blank to let the model explain terms using earlier definitions from the same PDF.</p>
                     </div>
                 </div>
                 <p class="doc-lab__hint" id="labPrivacy">No cloud AI. Work stays in this tab until cleared or reloaded. English text only: check scans, diagrams and formulas against the PDF.</p>
