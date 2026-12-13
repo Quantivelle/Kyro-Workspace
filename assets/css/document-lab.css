@@ -147,7 +147,7 @@
 }
 .doc-lab__report input { flex: none; accent-color: var(--tx1); }
 .doc-lab__task :is(input, textarea)::placeholder { color: var(--tx2); }
-.doc-lab__task :is(input, textarea), .doc-lab__nav input {
+.doc-lab__task :is(input, textarea, select), .doc-lab__nav input {
     font: inherit;
     border-radius: var(--rx);
     border: 1px solid var(--bd-hover);
@@ -156,7 +156,14 @@
     min-height: 44px;
     margin: 0;
 }
-.doc-lab__task :is(input, textarea) { width: 100%; }
+.doc-lab__task :is(input, textarea, select) { width: 100%; min-width: 0; }
+.doc-lab__task .doc-lab__hint + label { margin-top: 1rem; }
+.doc-lab__task select { color: var(--tx1); }
+.doc-lab__question { font-weight: 650; font-size: 1.05rem; }
+.doc-lab__answer { color: var(--tx1); background: var(--bg2); padding-inline: .8rem; border-radius: var(--rs); }
+.doc-lab__codes .doc-lab__text { font-family: ui-monospace, monospace; }
+.doc-lab__answer p, .doc-lab__codes p { padding-bottom: .8rem; }
+.doc-lab__counts { font-size: .82rem; color: var(--tx2); }
 .doc-lab__task textarea { resize: vertical; }
 .doc-lab__task .doc-lab__hint { margin-top: .35rem; }
 .doc-lab__nav { font-size: .84rem; margin-top: 1rem; gap: .45rem; }

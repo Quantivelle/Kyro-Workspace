@@ -2,7 +2,24 @@
 // In particular, a bare number in the middle of a page can be important data.
 export const pageLabel = /^(?:page|pg\.?|p\.)\s*\d+(?:\s*(?:of|\/)\s*\d+)?$/i;
 
-function marginKey(line, page) {
+// Long runs of independent single-letter codes are data, not headings.
+export function codedRow(line) {
+    return /^(?:[A-Z][ \t]+){31,}[A-Z]$/.test(line.trim());
+}
+
+// Preserve simple printed rows, not just Markdown tables. Don't guess
+// what a comma between digits means: compare the cells as written.
+export function columnLine(line) {
+    if (/[|\t]/.test(line)) return true;
+    const start = /^ *[\p{L}\p{N}_-]{1,32}(?: [\p{L}\p{N}_-]{1,24})?(?: *[,;] *| {2,})/u.exec(line);
+    if (!start) return false;
+    const next = line.slice(start[0].length);
+    return /^[+−.\p{Sc}-]?\d/u.test(next) || /^[\p{L}][\p{L}\p{N}_.%°/-]{0,24}(?: *[,;]| {2,}| *$)/u.test(next);
+}
+
+function marginKey(line, page, adjacent) {
+    // Repeated column headings label a fresh set of numbers on each page.
+    if (codedRow(line) || columnLine(line) && columnLine(adjacent || '')) return '';
     const title = line.trim().replace(/\s+/g, ' ').replace(/\s*[-|·—–]\s*page\s+\d+(?:\s+of\s+\d+)?$/i, '');
     if (title === String(page)) return '#';
     if (title.length > 80) return '';
@@ -43,7 +60,7 @@ export function marginReadings(source) {
         const range = { page, start, end };
         for (const edge of ['start', 'end']) {
             const top = edge === 'start';
-            const title = marginKey((top ? first : last)[0], page.page);
+            const title = marginKey((top ? first : last)[0], page.page, (top ? second : penultimate)?.[0]);
             if (!title) continue;
             const key = `${page.file}:${edge}:${title}`;
             // A page with only a title cannot, on its own, establish a
@@ -77,8 +94,10 @@ export function* literalOffsets(text, phrase) {
         const end = i + phrase.length;
         if (word.test(phrase[0]) && word.test(text[i - 1] || '')) continue;
         if (word.test(phrase.at(-1)) && word.test(text[end] || '')) continue;
-        if (/^\d/.test(phrase) && /(?:\d[.,]|[+−-])$/.test(text.slice(Math.max(0, i - 2), i))) continue;
-        if (/\d$/.test(phrase) && /^[.,]\d/.test(text.slice(end, end + 2))) continue;
+        if (/^\d/.test(phrase) && /(?:[.,+−±\p{Sc}-]|\d[:/–])$/u.test(text.slice(Math.max(0, i - 2), i))) continue;
+        const tail = text.slice(end, end + 24);
+        if (/\d$/.test(phrase) && /^(?:[.,:/–]\d|[%‰°]|\s*[×·x*]\s*10(?:\^|[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹]))/.test(tail)) continue;
+        if (/\d\s*[\p{L}µ]+$/u.test(phrase) && /^(?:\s*[/·⋅*]\s*[\p{L}\d]|\^[−+\d-]|[⁻⁺]|[ \t]+\p{L}{1,3}(?:\^|[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹]))/u.test(tail)) continue;
         yield i;
     }
 }
@@ -99,23 +118,47 @@ export function words(text, minimum = 2, limit = Infinity) {
     return found;
 }
 
+// A column of short readings is not one paragraph. Inspect only the two
+// edges of a possible wrap, leaving "a car travels\n120 km" intact.
+function adjacentReadings(text, end, next) {
+    const value = /\d[ \t]*[\p{L}°/%·⁻⁰¹²³⁴⁵⁶⁷⁸⁹]{1,12}$/u;
+    const row = /^[ \t]*(?:[\p{L}][\w-]*[ \t:]+)?[+−-]?(?:\d|\.\d)/u;
+    return value.test(text.slice(Math.max(0, end - 32), end)) && row.test(text.slice(next, next + 64));
+}
+
 // Keep source offsets intact: a wrapped clause still needs to be an exact
 // quote. Do not join independent rows, headings, list items or equations.
-export function sentences(text) {
-    const result = [];
-    let start = 0;
+export function* statementSpans(text) {
+    let start = 0, tail = 0, lineEnd = -1, table = false;
     for (const boundary of text.matchAll(/(?<=[.!?;])\s+|\r?\n/g)) {
         const end = boundary.index;
-        const part = text.slice(start, end);
         const next = end + boundary[0].length;
-        if (!boundary[0].includes('\n') && /(?:^\s*\d+|\b(?:p|pg|e\.g|i\.e))\.$/i.test(part)) continue;
-        if (/^[a-z ,]$/.test(text[end - 1]) && !part.includes('=') &&
-            /^[ \t]*(?:[a-z]{2,}\b|\d+(?:\.\d+)?\s+[a-z])/u.test(text.slice(next))) continue;
-        if (part.trim()) result.push(part);
-        start = next;
+        if (!boundary[0].includes('\n')) {
+            // A semicolon or abbreviated heading inside a printed row is
+            // not the end of a statement. Scan each physical line once.
+            if (end >= lineEnd) {
+                lineEnd = text.indexOf('\n', end);
+                if (lineEnd < 0) lineEnd = text.length;
+                table = columnLine(text.slice(tail, lineEnd));
+            }
+            if (table || /(?:^\s*\d+|\b(?:p|pg|e\.g|i\.e))\.$/i.test(text.slice(start, end))) continue;
+        }
+        // Only inspect the new part for table delimiters, not every earlier
+        // line of a paragraph that's wrapped hundreds of times in a PDF.
+        if (/^[a-z ,]$/.test(text[end - 1]) && !text.slice(tail, end).includes('=') &&
+            !columnLine(text.slice(tail, end)) && !adjacentReadings(text, end, next) &&
+            /^[ \t]*(?:[a-z]{2,}\b|\d+(?:\.\d+)?\s+[a-z])/u.test(text.slice(next))) {
+            tail = next;
+            continue;
+        }
+        if (text.slice(start, end).trim()) yield { start, end };
+        start = tail = next;
     }
-    if (start < text.length) result.push(text.slice(start));
-    return result;
+    if (start < text.length && text.slice(start).trim()) yield { start, end: text.length };
+}
+
+export function sentences(text) {
+    return Array.from(statementSpans(text), ({ start, end }) => text.slice(start, end));
 }
 
 // Only a deliberately quoted task can act like the exact-topic field. Do not

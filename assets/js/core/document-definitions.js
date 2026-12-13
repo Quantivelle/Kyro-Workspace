@@ -2,7 +2,12 @@ import { sentences, words } from './document-passages.js';
 
 // Only explicit source declarations can teach the job a meaning. Keep exact
 // spans for inspection, separate from the case-folded lookup key.
-const key = value => value.trim().toLowerCase().replace(/\s+/g, ' ');
+const compact = value => value.trim().replace(/\s+/g, ' ');
+const key = value => compact(value).toLowerCase();
+// Case folding is for finding a term, not for comparing a scientific
+// claim. Preserve names, symbols and unit prefixes even in an expansion
+// that will later be projected out. An opening article can move inline.
+const wording = value => compact(value).replace(/^(?:The|An|A) /, article => article.toLowerCase());
 const erratum = /^\s*(?:[•*-]\s*)?(?:correction|erratum|errata|corrigendum)\b/im;
 const generic = /\b(?:this|that|it|they|he|she|these|those|our|your|his|her|its|their|which|what|who|or|and|if|not|also|usually|often|sometimes|never)\b/i;
 const name = /^[\p{L}][\p{L}\p{N}-]*(?: [\p{L}][\p{L}\p{N}-]*){0,3}$/u;
@@ -92,7 +97,7 @@ export class DefinitionIndex {
     // their own sources too. Two different restrictions need not disagree.
     *assertions(id) {
         for (const entry of this.#bySource.get(id) || []) {
-            if (entry.kind === 'meanings') yield ['definition:' + entry.term, key(entry.value)];
+            if (entry.kind === 'meanings') yield ['definition:' + entry.term, wording(entry.value)];
         }
     }
 
@@ -139,7 +144,7 @@ export function definitionSources(definitions) {
 // A narrow implication: an affirmative assignment to a named individual,
 // and a predicate about that SAME kind of subject in the definition. Do not
 // infer the converse or bind a role across negation, a question or a hedge.
-const sentenceKey = line => key(line).replace(/[.;]$/, '');
+const sentenceKey = line => compact(line).replace(/[.;]$/, '');
 const uncertain = /\?|\b(?:no|not|never|without|cannot|\w+n['’]t|unless|if|might|may|could|would|perhaps|possibly)\b/i;
 function role(example, definition) {
     if (uncertain.test(example) || definition.condition || !/\bmeans\b/i.test(definition.quote)) return null;
@@ -147,11 +152,11 @@ function role(example, definition) {
         .exec(example.replace(/\s+/g, ' ').replace(/[.;]$/, ''));
     if (!subject || key(subject[3]) !== definition.term) return null;
     const prefix = 'the ' + key(subject[1]) + ' ';
-    const meaning = key(definition.meaning);
-    if (!meaning.startsWith(prefix)) return null;
+    const meaning = compact(definition.meaning);
+    if (!key(meaning).startsWith(prefix)) return null;
     const predicate = meaning.slice(prefix.length);
     if (!/^(?:needs|requires|gets|scores|gains|receives|loses|must|may|cannot|can|is|has|will|should|does) /.test(predicate)) return null;
-    return { owner: key(subject[1] + ' ' + subject[2]), predicate };
+    return { owner: subject[1] + ' ' + subject[2], predicate };
 }
 
 export function canApply(definitions) {
@@ -180,15 +185,16 @@ function inline(text, example, required) {
     for (const { end, definition } of required) {
         const before = example.slice(cursor, end);
         if (!text.startsWith(before)) return false;
-        const explanation = key(definition.meaning);
-        const offset = text.indexOf(explanation, before.length);
+        const explanation = compact(definition.meaning);
+        let offset = text.indexOf(explanation, before.length);
+        if (offset < 0) offset = text.indexOf(wording(explanation), before.length);
         if (offset < 0) return false;
         const join = text.slice(before.length, offset).trim();
         if (!join || !connective.test(join) || (parenthetical && join !== '(')) return false;
         text = text.slice(offset + explanation.length);
         if (definition.condition) {
             text = text.replace(/^[, ]*(?:and |but )?/, '');
-            const held = [sentenceKey(definition.condition), key(definition.limit)].find(value => text.startsWith(value));
+            const held = [sentenceKey(definition.condition), compact(definition.limit)].find(value => text.startsWith(value));
             if (!held) return false;
             text = text.slice(held.length);
         }
