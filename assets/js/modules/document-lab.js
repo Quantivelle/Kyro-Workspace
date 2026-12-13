@@ -1,8 +1,9 @@
 import { DocumentError, DocumentJob, checkStop, documentText, noteScope } from '../core/document-engine.js';
-import { SourceMemory } from '../core/document-memory.js';
+import { SHORT_PASSAGE_BYTES, SourceMemory } from '../core/document-memory.js';
 import { topicReading } from '../core/document-passages.js';
 import { installedModel, openBrowserModel } from '../services/browser-inference.js';
 import { readDocuments } from '../services/document-reader.js';
+import { createTextbookPanel } from './textbook-panel.js';
 
 const formats = {
     detailed: 'The model can retry in the source’s own words. Long tables and coded observations can take several passes.',
@@ -10,8 +11,8 @@ const formats = {
     questions: 'Best for standalone facts. Write a question and answer for each statement. Linked examples stay as notes. This can take much longer.'
 };
 
-function exampleBook(perStatement) {
-    const source = new SourceMemory(2800, { perStatement });
+function exampleBook({ perStatement = false, shortBytes = 0 } = {}) {
+    const source = new SourceMemory(2800, { perStatement, shortBytes });
     const pages = [
         'Average speed is defined as distance divided by travel time.\nA car travels 120 km in 2 hours.',
         'In the example on page 1, speed measures how far an object travels per unit of time. Velocity also describes direction.',
@@ -22,7 +23,7 @@ function exampleBook(perStatement) {
 }
 
 // Keep one block in the DOM even when the output is much larger than a screen.
-function renderBlock(host, job, id, jump) {
+function renderBlock(host, job, id, section, jump) {
     host.replaceChildren();
     const add = (parent, tag, text, cls) => {
         const node = host.ownerDocument.createElement(tag);
@@ -34,7 +35,8 @@ function renderBlock(host, job, id, jump) {
     const block = job.source.blocks.get(id);
     const record = job.generation.entries.get(id);
     const current = record && !job.generation.stale.has(id);
-    add(host, 'p', `${block.name} · Page ${block.page} · ${id}`, 'eyebrow');
+    const group = section.label === 'Whole PDF' ? '' : section.label + ' · ';
+    add(host, 'p', `${block.name} · ${group}Page ${block.page} · ${id}`, 'eyebrow');
     if (!current) {
         add(host, 'p', 'Pending processing or recheck. Showing the original text.');
         add(host, 'p', block.text, 'text');
@@ -120,6 +122,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
     const input = get('Files');
     const ai = get('AI');
     const format = get('Format');
+    const short = get('Short');
     const index = get('Index');
     const fullReport = get('FullReport');
     const lifetime = new AbortController();
@@ -128,19 +131,33 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
     let selected = [];
     let example = false;
     let job = null;
+    let jobFiles = [];
     let current = 0;
     let running = null;
     let review = [];
     let limited = [];
     let matches = [];
+    let activeMs = 0;
+    const book = createTextbookPanel({ get, listen, jump, current: () => current, openPdf });
+
+    const staleSelection = () => Boolean(job) && (jobFiles.length !== selected.length ||
+        jobFiles.some((file, index) => file !== selected[index]));
 
     function setup() {
+        get('Previous').hidden = !staleSelection();
         get('Selection').textContent = example ? 'Motion · 3 sample pages'
             : selected.length > 1 ? `${selected.length} files selected` : selected[0]?.name || 'No PDFs selected';
         get('TaskWrap').hidden = !ai.checked;
+        short.disabled = !ai.checked;
         get('FormatHint').textContent = formats[format.value];
         start.textContent = !ai.checked ? 'Review sources' : format.value === 'questions' ? 'Generate self-checks' : 'Generate local notes';
         start.disabled = !selected.length && !example;
+    }
+
+    function jump(position) {
+        display(position);
+        index.focus();
+        index.scrollIntoView({ block: 'nearest' });
     }
 
     function display(position) {
@@ -156,11 +173,8 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         const block = job.source.blocks.get(id);
         get('Position').textContent = `Block ${current + 1} of ${job.ids.length}, ${block.name}, page ${block.page}`;
         if (active?.disabled && (active === get('Prev') || active === get('Next'))) index.focus();
-        renderBlock(get('Record'), job, id, target => {
-            display(job.ids.indexOf(target));
-            index.focus();
-            index.scrollIntoView({ block: 'nearest' });
-        });
+        const section = book.select(current);
+        renderBlock(get('Record'), job, id, section, target => jump(job.ids.indexOf(target)));
     }
 
     function exportLabel() {
@@ -170,6 +184,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
     function results() {
         const report = job.report();
         const flagged = new Set(report.review);
+        const pages = book.load(job, jobFiles);
         review = [];
         limited = [];
         matches = [];
@@ -199,6 +214,10 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         if (report.withheld) stats.push(`${report.withheld} draft${report.withheld === 1 ? '' : 's'} withheld`);
         if (!job.finished && !report.pending) stats.push(`${report.checked}/${report.total} readings cross-checked`);
         if (job.ai) stats.push(`${report.passes} local passes`);
+        if (pages.unreadable) stats.push(`${pages.unreadable} PDF page${pages.unreadable === 1 ? '' : 's'} without study text`);
+        if (pages.layout) stats.push(`${pages.layout} page layout${pages.layout === 1 ? '' : 's'} to check`);
+        const seconds = Math.floor(activeMs / 1000);
+        stats.push(seconds ? `${Math.floor(seconds / 60)}m ${seconds % 60}s active` : 'Under 1s active');
         get('Stats').textContent = stats.join(' · ');
         const { primary, released, restated } = report.tokens;
         get('Counts').hidden = !primary;
@@ -222,6 +241,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         get('Privacy').hidden = true;
         get('Results').hidden = false;
         display(matches.length && !job.studyText(job.ids[current]) ? matches[0] : current);
+        if (report.complete && pages.layout) return 'Finished. Use the page guide to check possible text or formula errors in the PDF.';
         if (report.complete) return 'Finished. Check the output against the original PDF.';
         if (job.finished && report.partial && !flagged.size && !report.gaps) {
             return 'Some notes cover only part of a passage. Use Next limited note to compare with the original.';
@@ -229,12 +249,18 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         if (!report.total) return 'No readable source text. Check the files or try a text PDF.';
         if (job.finished && report.outside === report.total) return 'No passages mention that topic. Try a different phrase or leave the topic blank.';
         if (job.finished && job.ai && !report.ready) return 'No AI notes passed the checks. Review the original passages in the report.';
+        if (job.finished && job.ai && pages.noDraft > job.ids.length / 2) {
+            return 'Most passages produced no study note. Try a larger installed model or a shorter PDF, or use Source review.';
+        }
         return job.finished ? 'Processing finished with items to review.' : 'Paused. Resume to continue from the last completed block.';
     }
 
     function reset(files = []) {
         if (running) return;
+        book.reset();
+        activeMs = 0;
         job = null;
+        jobFiles = [];
         current = 0;
         review = [];
         limited = [];
@@ -246,6 +272,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         input.value = '';
         get('Task').value = '';
         format.value = 'detailed';
+        short.checked = false;
         get('Counts').open = false;
         get('Tokens').textContent = '';
         get('Focus').value = '';
@@ -264,6 +291,9 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
 
     async function run() {
         if (running || (!job && !example && !selected.length) || !acquire()) return;
+        book.closePage();
+        if (!job) activeMs = 0;
+        const started = performance.now();
         running = new AbortController();
         const { signal } = running;
         let runtime;
@@ -292,8 +322,10 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
             if (!job) {
                 let lastPage = 0;
                 const questions = useAI && format.value === 'questions';
-                const source = example ? exampleBook(questions) : await readDocuments(selected, {
-                    openPdf, language, yieldFrame, signal, perStatement: questions,
+                const shortBytes = useAI && short.checked ? SHORT_PASSAGE_BYTES : 0;
+                const files = example ? [] : selected.slice();
+                const source = example ? exampleBook({ perStatement: questions, shortBytes }) : await readDocuments(files, {
+                    openPdf, language, yieldFrame, signal, perStatement: questions, shortBytes,
                     progress(text) {
                         // Rapidly parsed pages should not flood the live region.
                         if (Date.now() - lastPage < 300) return;
@@ -304,6 +336,9 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
                 checkStop(signal);
                 job = new DocumentJob(source, { ai: useAI, questions, detailed: format.value === 'detailed', focus: get('Focus').value,
                     task: useAI ? get('Task').value.trim() : '' });
+                // Keep the opened files with the job: a later selection must
+                // never supply the PDF behind an older set of notes.
+                jobFiles = files;
             }
             pause.textContent = 'Pause';
             progress.max = job.ids.length + 1;
@@ -322,6 +357,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
             else if (!job) failure = 'Stopped before processing. Your selection is still available.';
         } finally {
             clearTimeout(heartbeat);
+            activeMs += performance.now() - started;
             try { runtime?.close(); } finally { release(); }
             running = null;
             pause.hidden = progress.hidden = true;
@@ -341,6 +377,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
     }
 
     function stop() {
+        book.closePage();
         if (running) {
             pause.disabled = true;
             status.textContent = 'Stopping…';
@@ -372,7 +409,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
     listen(get('Export'), 'click', () => {
         const link = dialog.ownerDocument.createElement('a');
         try {
-            const url = URL.createObjectURL(new Blob([...documentText(job, { full: fullReport.checked })], { type: 'text/plain;charset=utf-8' }));
+            const url = URL.createObjectURL(new Blob([...documentText(job, { full: fullReport.checked, summary: true, review: book.review })], { type: 'text/plain;charset=utf-8' }));
             link.href = url;
             link.download = fullReport.checked ? 'kyro-report.txt' : job.ai ? 'kyro-notes.txt' : 'kyro-document.txt';
             link.click();
@@ -387,8 +424,8 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
     return {
         async open(files) {
             uploads = files.slice();
-            get('Previous').hidden = !job || !uploads.length ||
-                (uploads.length === selected.length && uploads.every((file, i) => file === selected[i]));
+            get('Previous').hidden = !staleSelection() && (!job || !uploads.length ||
+                (uploads.length === selected.length && uploads.every((file, i) => file === selected[i])));
             if (!job && !running) {
                 input.value = '';
                 selected = files.slice();
@@ -415,6 +452,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         reset,
         destroy() {
             stop();
+            book.reset();
             lifetime.abort();
             dialog.remove();
         }

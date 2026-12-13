@@ -45,6 +45,7 @@ test('source pages partition losslessly at UTF-8 budgets with stable UTF-16 offs
     }
   }
   assert.throws(() => [...splitSource('abc', 1)], RangeError);
+  assert.throws(() => [...splitSource('abc', 40, false, 1)], RangeError);
   const source = new SourceMemory(40);
   const page = { name: 'Same.pdf', file: 1, page: 1, text };
   source.addPage(page);
@@ -54,6 +55,23 @@ test('source pages partition losslessly at UTF-8 budgets with stable UTF-16 offs
   assert.equal(source.onPage(2, 1)[0], 'D2:P1:B1');
   assert.ok(Object.isFrozen(source.blocks.get(first)));
   assert.equal(source.onPage(1, 1).map(id => source.blocks.get(id).text).join(''), text);
+});
+
+test('short passages join PDF line wraps, keep whole sentences and lose no bytes', () => {
+  const text = 'A car travels\n120 km in 2 hours. It has four wheels.\n\nA bus is longer.\n';
+  const parts = [...splitSource(text, 2800, false, 55)];
+  assert.equal(parts.map(p => p.text).join(''), text);
+  assert.deepEqual(parts.map(p => p.offset), [0, 52]);
+  assert.equal(parts[0].text, 'A car travels\n120 km in 2 hours. It has four wheels.');
+  assert.equal(parts[1].text, '\n\nA bus is longer.\n');
+  // A group keeps the source's exact offsets and never exceeds the block ceiling.
+  const narrow = [...splitSource(text, 40, false, 55)];
+  assert.equal(narrow.map(p => p.text).join(''), text);
+  for (const part of narrow) {
+    assert.ok(Buffer.byteLength(part.text) <= 40);
+    assert.equal(text.slice(part.offset, part.offset + part.text.length), part.text);
+  }
+  assert.throws(() => [...splitSource('abc', 40, false, 0.5)], RangeError);
 });
 
 test('gaps and empty inputs are not success; pending blocks still export their original content', async () => {

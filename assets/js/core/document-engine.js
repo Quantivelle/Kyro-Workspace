@@ -1,5 +1,6 @@
 import { canApply, definitionMap, definitionSources } from './document-definitions.js';
 import { KnowledgeMemory, GenerationMemory } from './document-memory.js';
+import { TextbookReview, grades, pageRange, reviewText } from './document-review.js';
 import {
     sourceFacts, observationSeries, speedCheck, checkCalculations, hasOldSpeed, readDraft,
     readPoints, readSequence, sameWording, compareNotes, readReview, readComparison,
@@ -647,8 +648,15 @@ export function noteScope(record) {
 
 // The reader and study download never mix drafts with source material. The
 // optional audit appendix retains the entire inventory, including pending IDs.
-export function* documentText(job, { full = true } = {}) {
+export function* documentText(job, { full = true, summary = false, review = new TextbookReview(job) } = {}) {
+    if (review.job !== job) throw new DocumentError('Start a new report for this selection.');
     const report = job.report();
+    // Never introduce source titles, especially from a filtered or withheld
+    // passage, into the AI study text. The full audit has the named index.
+    const starts = new Map();
+    if (!job.focus) for (const section of review.sections) {
+        if (section.count && section.label !== 'Whole PDF') starts.set(job.ids[section.start], section);
+    }
     yield `${job.ai ? 'On-device AI notes' : 'Source review (no AI)'}\n`;
     if (job.focus) yield `Exact topic: “${job.focus}” · ${report.outside} blocks outside the topic\n`;
     yield `${report.ready}/${report.total} blocks with output · ${report.pending} pending · ${report.review.length} flagged · ${report.gaps} source gaps\n`;
@@ -660,12 +668,20 @@ export function* documentText(job, { full = true } = {}) {
         yield `${report.pairs} self-checks · ${report.restated} in source wording · ${report.partial} limited-scope results\n`;
     }
     for (const gap of job.source.gaps) yield `! ${gap.name}, ${gap.page ? `page ${gap.page}` : 'file'}: ${gap.problem}\n`;
-    for (const { id, name, page } of job.source.blocks.values()) {
+    for (const { id, name, file, page } of job.source.blocks.values()) {
         const record = job.generation.entries.get(id);
         const body = job.studyText(id);
         if (record?.outside && !job.generation.stale.has(id)) continue;
-        const label = body && noteScope(record);
-        const scope = label ? ' · ' + label : '';
+        const section = starts.get(id);
+        if (section) {
+            const title = !job.ai && section.title ? `: ${section.title}` : '';
+            yield `\n--- D${file} · ${section.label}${title} · ${pageRange(section)}${section.estimated ? ' (estimated)' : ''} ---\n`;
+        }
+        const labels = [];
+        if (body && noteScope(record)) labels.push(noteScope(record));
+        if (review.warnings.has(`D${file}:P${page}`)) labels.push('Check layout in PDF');
+        if (body && review.grade(id)) labels.push(`Your check: ${grades[review.grade(id)]}`);
+        const scope = labels.length ? ' · ' + labels.join(' · ') : '';
         yield `\n[${id}] ${name} · page ${page}${scope}\n`;
         if (!record || job.generation.stale.has(id)) yield '! Pending processing or recheck.\n';
         else if (!body) {
@@ -679,8 +695,11 @@ export function* documentText(job, { full = true } = {}) {
             if (!job.ai && job.knowledge.changes.has(id)) yield `Corrected using ${job.knowledge.changes.get(id).at(-1).source}.\n`;
         }
     }
+    if (full || summary) {
+        yield '\n--- Source report · not generated notes ---\n';
+        yield* reviewText(review);
+    }
     if (!full) return;
-    yield '\n--- Source report · not generated notes ---\n';
     for (const { id, name, page, text } of job.source.blocks.values()) {
         const record = job.generation.entries.get(id);
         const current = record && !job.generation.stale.has(id);

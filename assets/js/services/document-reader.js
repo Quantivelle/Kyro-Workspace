@@ -35,8 +35,8 @@ export function pageText(items) {
     return text;
 }
 
-export async function readDocuments(files, { openPdf, yieldFrame, signal, progress, language, perStatement = false }) {
-    const source = new SourceMemory(2800, { perStatement });
+export async function readDocuments(files, { openPdf, yieldFrame, signal, progress, language, perStatement = false, shortBytes = 0 }) {
+    const source = new SourceMemory(2800, { perStatement, shortBytes });
     let hasDevanagari = false;
     const snapshot = Array.from(files);
     for (const [index, file] of snapshot.entries()) {
