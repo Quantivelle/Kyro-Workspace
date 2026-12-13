@@ -143,7 +143,7 @@ test('the lab is a lazy, consent- and busy-gated bridge with no provider, persis
   assert.match(bridge, /tryAcquireLock\('Long document lab'\)/);
   assert.match(bridge, /release: releaseGenLock/);
   assert.match(bridge, /pc-locked/);
-  const lab = ['modules/document-lab', 'core/document-memory', 'core/document-engine', 'core/document-checks', 'core/document-passages',
+  const lab = ['modules/document-lab', 'core/document-memory', 'core/document-engine', 'core/document-checks', 'core/document-passages', 'core/document-definitions',
     'services/document-reader', 'services/browser-inference'].map(load).join('\n');
   assert.doesNotMatch(lab, /\b(?:window|globalThis)(?:\?*\.[\w$]|\[)|\bopenPdfDoc\b|\bgenLocked\b/);
   assert.doesNotMatch(bridge + lab, /innerHTML|insertAdjacentHTML|\bfetch\s*\(|localStorage|indexedDB|callAPI|DocuMind|\bKEY\b|console\./);
