@@ -4109,6 +4109,13 @@
                         <p id="labFocusHint" class="doc-lab__hint">Limit the study text to sentences that mention this word or phrase. Leave blank for all topics.</p>
                     </div>
                     <div class="doc-lab__task" id="labTaskWrap" hidden>
+                        <label for="labFormat">Study format</label>
+                        <select id="labFormat" aria-describedby="labFormatHint">
+                            <option value="detailed">Detailed notes</option>
+                            <option value="concise">Concise notes</option>
+                            <option value="questions">Self-check questions</option>
+                        </select>
+                        <p class="doc-lab__hint" id="labFormatHint"></p>
                         <label for="labTask">Instructions for each passage</label>
                         <textarea id="labTask" rows="2" aria-describedby="labTaskHint" placeholder="Explain the concepts and keep every worked example."></textarea>
                         <p class="doc-lab__hint" id="labTaskHint">Leave Exact topic blank to let the model explain terms using earlier definitions from the same PDF.</p>
@@ -4120,6 +4127,11 @@
                 <div id="labResults" hidden>
                     <p id="labPrevious" class="doc-lab__warning" hidden>These results are from a different selection. Choose New run to use the current upload.</p>
                     <p id="labStats" class="doc-lab__hint"></p>
+                    <details class="doc-lab__counts" id="labCounts" hidden>
+                        <summary>Token counts</summary>
+                        <p id="labTokens"></p>
+                        <p>The model counts each current passage once. Released text excludes checks, citations and rejected drafts. Wording can repeat the source.</p>
+                    </details>
                     <label class="doc-lab__report"><input type="checkbox" id="labFullReport">Include originals, evidence and checks in the download</label>
                     <div id="labGaps"></div>
                     <div id="labReader">
@@ -4135,6 +4147,7 @@
                             </button>
                             <button id="labMatch" type="button" hidden>Next match</button>
                             <button id="labFlag" type="button" hidden>Next issue</button>
+                            <button id="labLimited" type="button" hidden>Next limited note</button>
                         </div>
                         <p id="labPosition" class="sr-only" role="status" aria-atomic="true"></p>
                         <article id="labRecord" class="doc-lab__record" aria-label="Selected block"></article>
