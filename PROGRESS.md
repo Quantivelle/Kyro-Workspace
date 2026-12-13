@@ -1,10 +1,10 @@
 # PROGRESS.md — Kyro-Workspace Build Log
 
-> **Last audited:** 2026-12-09
+> **Last audited:** 2026-12-12
 >
-> **Project phase:** Ongoing build — stabilization, incremental modularization, and LEDM refinement
+> **Project phase:** Local long-document research prototype
 >
-> **Application code changed in this update:** Yes — added a return path from Upload Document to Smart Content Generation (see §7)
+> **Application code changed in this update:** Yes — optional browser-only document processing, independent of cloud generation (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -12,11 +12,11 @@
 
 Kyro-Workspace is a working static web application with local PDF extraction, AI-generated study material, saved notes, settings, onboarding, and a floating AI assistant.
 
-The current implementation is functional but still mostly concentrated in `app.html`; the saved-note title generator, generation-feedback controller, and PDF extraction-feedback controller are the first concerns extracted into native ES modules with narrow legacy bridges. The next phase is not a rewrite. It is a careful extraction of storage, BYOK, note-taking, and chat behavior into native ES modules while preserving existing features and data.
+Most of the standard application remains in `app.html`. The optional **Long document lab** now adds a separate local processing path with native modules and a narrow bridge. It does not replace cloud generation. See §7 for the experiment, measurements and limitations. The saved-note title generator and generation/extraction feedback controls are earlier extractions; the rest of the migration is still backlog.
 
-### Baseline verification
+### Verification before the long-document experiment
 
-- `node --test tests/*.cjs` passes: **59 tests passed, 0 failed**, including the Upload-to-Generation return-path regression.
+- `node --test tests/*.cjs` at the start of this increment: **59 tests passed, 0 failed**, including the Upload-to-Generation return-path regression.
 - `git diff --check` is clean; `assets/js/modules/generation-feedback.js` passes `node --check`.
 - The extraction-feedback tests cover honest indeterminate progress, accessible progressbar values, monotonic/idempotent page progress, stage changes that preserve completed work, patient heartbeat messages, terminal failure, one-shot teardown, body-state cleanup, and the narrow bridge boundary.
 - The generation-feedback tests cover monotonic/idempotent progress, explicit completion, terminal failure, one-shot Stop, heartbeat feedback for long calls and stalled streams, first-response skeleton semantics, retry-backoff aborts, Study Pack signal propagation, and title-request cancellation.
@@ -83,8 +83,11 @@ The current implementation is functional but still mostly concentrated in `app.h
 - [x] Multi-step onboarding.
 - [x] DOMPurify sanitization and KaTeX rendering for generated content.
 - [x] Structural and regression tests for pages, storage fallback, model pricing, and stream cancellation.
+- [x] Experimental Long document lab: local text inventory, optional installed model, revisable block notes, issue navigation and full-text export.
 
 ## 3. Current tasks
+
+The approved experiment is **Long document lab** (see §7). Tasks 3.1–3.4 are the existing backlog, not part of this change.
 
 ### 3.1 Implement and modularize `NoteTaker`
 
@@ -183,10 +186,17 @@ Next work:
 - Existing tests do not replace real-browser, accessibility, narrow-viewport, or live-provider testing.
 - **Resolution:** add module tests and a documented manual browser checklist as features are extracted.
 
+### 4.8 Long document lab: limits and unresolved issues
+
+- **Availability / speed:** only a compatible *already installed* browser `LanguageModel` can write AI notes. Browser availability and throughput are not established on real student devices. Source review is useful without AI but is not AI generation. There is no shipped GGUF runtime.
+- **Completeness:** this is English text-layer processing, not OCR. Missing content inside an apparently readable page, reading order, tables, diagrams and math layout may escape detection. The source, records and export consume device RAM. Stop while opening a PDF restarts extraction; a pause after inventory preserves completed blocks in this tab only.
+- **Quality:** local prompts are bounded. Long tasks, unsupported replies and uncertain corrections can leave unresolved records. Exact quote matching and mechanical checks do not prove the notes are grounded or complete. The same model reviews its own output. A deliberately wrong material name escaped the scripted run's checks; see §7.
+- **Separate legacy issue:** in a controlled PDF fixture, the standard Extract path attempted a same-origin image load for text resembling an image tag. The lab rendered the same input as plain text without a request. Review the existing extraction renderer separately; no change to its sanitization in this experiment.
+
 ## 5. Next steps
 
-1. **Wait for user instruction before beginning application code.**
-2. When approved, start with the `NoteTaker` module and its storage integration.
+1. **Next research task:** evaluate the local engine on annotated, long study material with a real model. Measure retained facts, exceptions, unsupported additions, corrections and output tokens separately from source coverage.
+2. Keep the existing cloud workflow available. Wait for separate approval before starting `NoteTaker` or its storage integration.
 3. In parallel only if requested, prepare the `AIChatInterface` extraction plan and provider-client boundary.
 4. Add focused tests before changing storage or transport behavior.
 5. Address ultra-low-resolution layout shift and API-key error states as part of the relevant feature work.
@@ -210,6 +220,27 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
+
+### 2026-12-12 — Long document lab (experimental)
+
+**Done**
+
+- Added **Long document lab** to Upload and Notes. Use **Try a sample → Review sources** for a no-model demonstration, or choose English text PDFs. The separate AI option uses an already available on-device model and accepts per-passage instructions. No model download, cloud fallback, key, new storage or backend.
+- Added a source inventory, token-budgeted controller, quote/relationship memory, revision-aware generation memory and verification checks. The job visits every detected block, then revisits affected records and compares final readings. Detected facts stay accessible even if a model does not cite them; they are never counted as generated output. A later explicit correction changes the sample from 120 km in 2 hours to 3 hours; the calculator gives **40 km/h** while the original remains inspectable. Ambiguities and conflicting readings are flagged rather than treated as corrections.
+- Added safe, paginated review, pause/resume in the same tab and complete `.txt` export of records, pending states and originals. Background OpenRouter catalogue discovery starts on regular Extract instead of on page load, and waits or skips while the lab is open. Settings can still refresh it. The provider endpoints, generation pipeline, CSP, consent and stored note schema are unchanged.
+- This is **one local job with multiple internal model passes**, not one unlimited forward pass or a change to hosted model limits. The target of 100,000 input and 100,000 newly generated tokens with an 8,192-token model window is **not established**.
+
+**Verification**
+
+- `node --test tests/*.cjs`: **88 passed, 0 failed** (59 original + 29 new). Added tests for source integrity, token and model boundaries, memory revisions, correction ambiguity, interrupted jobs, verification and privacy isolation. `git diff --check` and module syntax checks pass.
+- Chromium 141 (headless): consent and onboarding, keyboard and focus return, 320×568, 360×640, 640×425, desktop, 200% CSS zoom, lite and reduced motion. Checked PDFs, sample, file/page gaps, conflict links, downloads, shared upload, normal Extract and Notes. A **scripted** browser `LanguageModel` exercised opt-in, cancellation, resume, errors and consent relock. Checked unrelated storage, notes count and network requests. No external requests on lab-only visits. Normal catalogue GETs were intercepted locally; no live provider or installed browser model test.
+- **Actual PDF, non-AI:** opened a generated 303-page, 108,021-word text PDF in Chromium. All 303 blocks accounted for, first passage recalculated after the last page, 535,259-character text download including the final measurement. This tests reading/export, not AI recall.
+- **Scripted scale test:** 515 blocks, 122,904 source words and 107,544 scripted note words; 1,036 scripted passes with byte-based test budgets. A separate key checked 5,120 observations in the notes alone. Of two deliberately planted errors, the automatic checks caught a wrong number, not a swapped material name. This is not a model-token benchmark.
+- **Real local model:** optional `tests/local-gguf.mjs` on CPU with Qwen3 0.6B Q4_K_M, one model and an 8,192-token context. The two-passage test ran 11 passes (56–69 s across runs), 40 source tokens, 108 final note tokens, 358 peak measured prompt + reply. Both blocks had notes. The first was revised with the corrected duration; the erratum remained flagged. Passing the test does **not** mean a clean report. Setup in [ARCHITECTURE.md §5.5](ARCHITECTURE.md#55-long-document-lab-experimental).
+- **Beyond one window, real CPU inference on synthetic data:** `KYRO_GGUF_SHEETS=8` put eight dense sensor logs between the example and the erratum. First run and final rerun: **9,360 input tokens → 907 final-note tokens**, 39 local passes, peak measured prompt + reply 1,668 tokens, about 8 minutes. 10/10 blocks had notes; **9 required review**. The independent check found **14/24** expected mass/unit pairs on the right pages in the final notes alone. That narrow measure does not score attribution to the right sample, raw trace retention or overall correctness.
+- **Rejected experiment:** repeating a checklist of source facts in the prompt and adding detected facts to support made performance much worse under the same short reply budget (2/10 usable drafts, 0/24 measurements). Removed the prompt change. Kept the separate evidence ledger for inspection only. Strengthened the GGUF test to fail if any block lacks notes or a nonempty sensor trial retains no measurements. Both final GGUF checks passed these gates; neither run had a clean verification report.
+
+**Bugs / next task:** see §4.8. Improve measurement and condition retention without relying on copied source text. Next, measure attribution, unsupported additions, semantic errors, latency and memory on independently annotated long documents and supported devices. Keep the lab opt-in until those measurements justify broader use.
 
 ### 2026-12-09 — Add a back path from Upload Document
 
