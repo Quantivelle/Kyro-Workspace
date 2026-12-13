@@ -1,5 +1,6 @@
 import { DocumentError, DocumentJob, checkStop, documentText } from '../core/document-engine.js';
 import { SourceMemory } from '../core/document-memory.js';
+import { topicReading } from '../core/document-passages.js';
 import { installedModel, openBrowserModel } from '../services/browser-inference.js';
 import { readDocuments } from '../services/document-reader.js';
 
@@ -7,7 +8,7 @@ function exampleBook() {
     const source = new SourceMemory();
     const pages = [
         'Average speed is defined as distance divided by travel time.\nA car travels 120 km in 2 hours.',
-        'Speed measures how far an object travels per unit of time. Velocity also describes direction.',
+        'In the example on page 1, speed measures how far an object travels per unit of time. Velocity also describes direction.',
         'Correction: On page 1, change 2 hours to 3 hours.'
     ];
     pages.forEach((text, index) => source.addPage({ file: 1, name: 'Motion (sample)', page: index + 1, text }));
@@ -28,42 +29,52 @@ function renderBlock(host, job, id, jump) {
     const record = job.generation.entries.get(id);
     const current = record && !job.generation.stale.has(id);
     add(host, 'p', `${block.name} · Page ${block.page} · ${id}`, 'eyebrow');
-    if (!current) add(host, 'p', 'Pending processing or recheck. Showing the original text.');
-    const body = current && record.notes;
-    if (current && !body) add(host, 'p', 'No usable model output. Showing the original text.', 'warning');
-    add(host, 'p', body || block.text, 'text');
-    if (!current) return;
-    if (record.speed) add(host, 'p', 'Speed check: ' + record.speed.calculation);
+    if (!current) {
+        add(host, 'p', 'Pending processing or recheck. Showing the original text.');
+        add(host, 'p', block.text, 'text');
+        return;
+    }
+    const body = job.studyText(id);
     const changes = job.knowledge.changes.get(id) || [];
+    const cleaned = job.knowledge.base(id) !== block.text;
+    const feedback = record.flags.filter(item => item.startsWith('Model review: '));
+    if (record.flags.length) {
+        const label = job.ai && !record.outside ? (record.notes ? 'AI draft withheld. ' : 'No usable AI notes. ') : '';
+        const warnings = record.flags.filter(item => !item.startsWith('Model review: '));
+        add(host, 'p', label + (warnings.join(' ') || 'Compare the model feedback with the source.'), 'warning');
+    }
+    if (job.ai && !job.finished && record.notes && !record.flags.length) add(host, 'p', 'Resume to finish checking this draft.');
+    if (record.outside) add(host, 'p', 'This passage does not mention the requested topic.');
+    if (body) {
+        add(host, 'p', job.ai ? 'AI notes' : job.focus ? 'Matching sentences' : changes.length ? 'Corrected reading' : 'Source text', 'eyebrow');
+        add(host, 'p', body, 'text');
+    }
+    if (record.speed && !job.ai) add(host, 'p', 'Speed check: ' + record.speed.calculation);
     for (const change of changes.slice(0, 10)) add(host, 'p', `Correction from ${change.source}: ${change.before} → ${change.after}`);
-    if (changes.length > 10) add(host, 'p', 'Download the text for the full correction history.');
+    if (changes.length > 10) add(host, 'p', 'Download the full report for the correction history.');
     if (record.revision > 1) add(host, 'p', 'Revisited after a possible correction.', 'hint');
-    if (record.flags.length) add(host, 'p', 'Review: ' + record.flags.join(' '), 'warning');
+    if (cleaned) add(host, 'p', 'Page labels or repeated margins are hidden. Compare the original passage below.', 'hint');
+    const details = (title, text) => {
+        const section = add(host, 'details', '');
+        add(section, 'summary', title);
+        add(section, 'p', text, 'text');
+    };
+    if (job.ai && record.speed) details('Speed check from source', record.speed.calculation);
+    if (feedback.length) details('Model feedback · check against the passage', feedback.join('\n'));
     const facts = job.knowledge.evidence(id);
-    if (facts.length) {
-        const evidence = add(host, 'details', '');
-        add(evidence, 'summary', `${changes.length ? 'Corrected evidence' : 'Source evidence'} (${facts.length})`);
-        add(evidence, 'p', facts.map(fact => {
-            const label = fact.origin === 'citation' ? 'Model citation · ' : 'Detected · ';
-            return `${job.ai ? label : ''}${fact.topic} · ${fact.quote}`;
-        }).join('\n'), 'text');
-    }
-    if (job.ai && changes.length) {
-        const adjusted = add(host, 'details', '');
-        add(adjusted, 'summary', 'Corrected reading');
-        add(adjusted, 'p', job.knowledge.reading(id), 'text');
-    }
-    if (body && (job.ai || changes.length)) {
-        const original = add(host, 'details', '');
-        add(original, 'summary', 'Original passage');
-        add(original, 'p', block.text, 'text');
-    }
-    const links = new Set([...changes.slice(0, 10).map(c => c.source), ...record.links]);
+    const citations = facts.filter(fact => fact.origin === 'citation');
+    const detected = facts.filter(fact => fact.origin === 'source' && topicReading(fact.quote, job.focus));
+    if (body && citations.length) details(`Quoted from the passage (${citations.length})`, citations.map(f => f.quote).join('\n'));
+    if (detected.length) details(`Detected in the source (${detected.length})`, detected.map(f => `${f.topic} · ${f.quote}`).join('\n'));
+    if ((job.ai || job.focus) && changes.length) details('Corrected reading', job.knowledge.reading(id));
+    if (job.ai || job.focus || changes.length || cleaned || !body) details('Original passage', block.text);
+    const links = new Set([...changes.slice(0, 10).map(c => c.source), ...record.related]);
     if (record.conflict && record.conflict !== id) links.add(record.conflict);
     if (links.size) {
         const group = add(host, 'div', 'Related blocks', 'buttons');
         for (const link of links) {
-            const button = add(group, 'button', link);
+            const target = job.source.blocks.get(link);
+            const button = add(group, 'button', `Page ${target.page} · Block ${target.index + 1}`);
             button.type = 'button';
             button.addEventListener('click', () => jump(link));
         }
@@ -79,14 +90,17 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
     const input = get('Files');
     const ai = get('AI');
     const index = get('Index');
+    const fullReport = get('FullReport');
     const lifetime = new AbortController();
     const listen = (target, event, fn) => target.addEventListener(event, fn, { signal: lifetime.signal });
+    let uploads = [];
     let selected = [];
     let example = false;
     let job = null;
     let current = 0;
     let running = null;
     let review = [];
+    let matches = [];
 
     function setup() {
         get('Selection').textContent = example ? 'Motion · 3 sample pages'
@@ -116,18 +130,33 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         });
     }
 
+    function exportLabel() {
+        get('Export').textContent = fullReport.checked ? 'Download report' : job.ai ? 'Download notes' : 'Download text';
+    }
+
     function results() {
         const report = job.report();
         const flagged = new Set(report.review);
         review = [];
-        job.ids.forEach((id, position) => { if (flagged.has(id)) review.push(position); });
+        matches = [];
+        job.ids.forEach((id, position) => {
+            if (flagged.has(id)) review.push(position);
+            if (job.focus && job.studyText(id)) matches.push(position);
+        });
+        get('Match').hidden = !matches.length || report.total < 2;
         get('Flag').hidden = !review.length;
         get('Reader').hidden = !report.total;
+        fullReport.checked = fullReport.disabled = !report.ready;
+        exportLabel();
         const stats = [job.ai ? 'On-device AI' : 'Source review · No AI',
-            `${report.written}/${report.total} blocks with output`, `${report.pending} pending`,
-            `${review.length} flagged`, `${report.gaps} source gaps`];
+            `${report.ready}/${report.total} blocks with ${job.ai ? 'notes' : 'text'}`];
+        if (job.focus) stats.push(`Topic: “${job.focus}”`, `${report.outside} outside topic`);
+        if (report.pending) stats.push(`${report.pending} pending`);
+        if (review.length) stats.push(`${review.length} flagged`);
+        if (report.gaps) stats.push(`${report.gaps} source gap${report.gaps === 1 ? '' : 's'}`);
+        if (report.withheld) stats.push(`${report.withheld} draft${report.withheld === 1 ? '' : 's'} withheld`);
         if (!job.finished && !report.pending) stats.push(`${report.checked}/${report.total} readings cross-checked`);
-        if (job.ai) stats.push(`${report.passes} local passes`, `peak measured prompt + reply: ${report.peak} tokens`);
+        if (job.ai) stats.push(`${report.passes} local passes`);
         get('Stats').textContent = stats.join(' · ');
         const gaps = get('Gaps');
         gaps.replaceChildren();
@@ -147,21 +176,27 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         }
         get('Privacy').hidden = true;
         get('Results').hidden = false;
-        display(current);
+        display(matches.length && !job.studyText(job.ids[current]) ? matches[0] : current);
         if (report.complete) return 'Finished. Check the output against the original PDF.';
         if (!report.total) return 'No readable source text. Check the files or try a text PDF.';
+        if (job.finished && report.outside === report.total) return 'No passages mention that topic. Try a different phrase or leave the topic blank.';
+        if (job.finished && job.ai && !report.ready) return 'No AI notes passed the checks. Review the original passages in the report.';
         return job.finished ? 'Processing finished with items to review.' : 'Paused. Resume to continue from the last completed block.';
     }
 
-    function reset() {
+    function reset(files = []) {
         if (running) return;
         job = null;
         current = 0;
         review = [];
-        selected = [];
+        matches = [];
+        uploads = files;
+        selected = files.slice();
         example = false;
+        get('Previous').hidden = true;
         input.value = '';
         get('Task').value = '';
+        get('Focus').value = '';
         if (ai.disabled) get('Source').checked = true;
         get('Setup').hidden = get('Privacy').hidden = false;
         get('Results').hidden = true;
@@ -214,7 +249,8 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
                     }
                 });
                 checkStop(signal);
-                job = new DocumentJob(source, { ai: useAI, task: useAI ? get('Task').value.trim() : '' });
+                job = new DocumentJob(source, { ai: useAI, focus: get('Focus').value,
+                    task: useAI ? get('Task').value.trim() : '' });
             }
             pause.textContent = 'Pause';
             progress.max = job.ids.length + 1;
@@ -265,24 +301,25 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         example = false;
         setup();
     });
-    listen(get('Example'), 'click', () => { input.value = ''; example = true; setup(); start.focus(); });
+    listen(get('Example'), 'click', () => { input.value = ''; selected = []; example = true; setup(); start.focus(); });
     listen(get('Source'), 'change', setup);
     listen(ai, 'change', setup);
     listen(start, 'click', run);
     listen(pause, 'click', stop);
-    listen(get('Reset'), 'click', () => { reset(); input.focus(); });
+    listen(get('Reset'), 'click', () => { reset(uploads); input.focus(); });
     listen(get('Prev'), 'click', () => display(current - 1));
     listen(get('Next'), 'click', () => display(current + 1));
     listen(index, 'change', () => display(Math.trunc(Number(index.value)) - 1));
-    listen(get('Flag'), 'click', () => {
-        display(review.find(position => position > current) ?? review[0]);
-    });
+    const jumpNext = positions => display(positions.find(p => p > current) ?? positions[0]);
+    listen(get('Match'), 'click', () => jumpNext(matches));
+    listen(get('Flag'), 'click', () => jumpNext(review));
+    listen(fullReport, 'change', exportLabel);
     listen(get('Export'), 'click', () => {
         const link = dialog.ownerDocument.createElement('a');
         try {
-            const url = URL.createObjectURL(new Blob([...documentText(job)], { type: 'text/plain;charset=utf-8' }));
+            const url = URL.createObjectURL(new Blob([...documentText(job, { full: fullReport.checked })], { type: 'text/plain;charset=utf-8' }));
             link.href = url;
-            link.download = 'kyro-document.txt';
+            link.download = fullReport.checked ? 'kyro-report.txt' : job.ai ? 'kyro-notes.txt' : 'kyro-document.txt';
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch { status.textContent = 'Could not export. Free up device memory and try again.'; }
@@ -294,6 +331,9 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
 
     return {
         async open(files) {
+            uploads = files.slice();
+            get('Previous').hidden = !job || !uploads.length ||
+                (uploads.length === selected.length && uploads.every((file, i) => file === selected[i]));
             if (!job && !running) {
                 input.value = '';
                 selected = files.slice();
@@ -302,6 +342,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
                 setup();
             }
             dialog.showModal();
+            if (!get('Previous').hidden) get('Body').scrollTop = 0;
             if (job && !running && get('Results').hidden) {
                 const message = results();
                 if (!status.textContent) status.textContent = message;
@@ -309,7 +350,7 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
             const ready = await installedModel(modelAPI);
             ai.disabled = !ready;
             get('Capability').textContent = ready
-                ? 'Use your installed browser model. Multiple local passes may take a while.'
+                ? 'Use your installed model. Drafts with unresolved checks stay out of your notes.'
                 : 'Requires a browser with an installed LanguageModel. No automatic downloads.';
             if (!job && !running) {
                 if (!ready) get('Source').checked = true;
