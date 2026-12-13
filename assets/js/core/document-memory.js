@@ -1,0 +1,252 @@
+// The source is immutable. In particular a later erratum changes the reading
+// used by the writer, never the text a reader can inspect at the cited address.
+const pageId = (file, page) => `D${file}:P${page}`;
+
+// Bound even a single uninterrupted line. Prefer a paragraph/line boundary,
+// preserve separators and never split a surrogate pair. Byte counts here are
+// just for partitioning: inference additionally measures the actual prompt.
+export function* splitSource(text, limit) {
+    if (!Number.isSafeInteger(limit) || limit < 4) throw new RangeError('Invalid source budget');
+    let start = 0;
+    while (start < text.length) {
+        let end = start;
+        let bytes = 0;
+        let line = 0;
+        let word = 0;
+        while (end < text.length) {
+            const cp = text.codePointAt(end);
+            bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+            if (bytes > limit) break;
+            end += cp < 65536 ? 1 : 2;
+            if (bytes > limit / 2) {
+                if (cp === 10) line = end;
+                if (cp === 32) word = end;
+            }
+        }
+        if (end < text.length) end = line || word || end;
+        yield { offset: start, text: text.slice(start, end) };
+        start = end;
+    }
+}
+
+export class SourceMemory {
+    pages = new Map();
+    blocks = new Map();
+    gaps = [];
+
+    constructor(blockBytes = 2800) {
+        this.blockBytes = blockBytes;
+    }
+
+    addPage({ file, page, name, text = '', error = '' }) {
+        const key = pageId(file, page);
+        if (!Number.isSafeInteger(file) || file < 1 || !Number.isSafeInteger(page) || page < 0 ||
+            (!page && !error) || typeof name !== 'string' || typeof text !== 'string' ||
+            typeof error !== 'string' || this.pages.has(key)) throw new Error('Invalid or duplicate source page');
+        const ids = [];
+        const problem = error || (text.trim() ? '' : 'No selectable text. Check this page for images or scans.');
+        if (problem) this.gaps.push(Object.freeze({ file, page, name, problem }));
+        if (text.trim()) {
+            for (const part of splitSource(text, this.blockBytes)) {
+                const id = `${key}:B${ids.length + 1}`;
+                ids.push(id);
+                this.blocks.set(id, Object.freeze({ ...part, id, file, name, page, index: ids.length - 1 }));
+            }
+        }
+        this.pages.set(key, Object.freeze({ file, page, name, text, error, ids: Object.freeze(ids) }));
+    }
+
+    onPage(file, page) {
+        return this.pages.get(pageId(file, page))?.ids || [];
+    }
+}
+
+const stopWords = new Set('about above after also another below between chapter could example following from have into more only page should that their then there these they this those using what when where which will with would'.split(' '));
+function terms(text) {
+    const found = new Set();
+    for (const [word] of text.toLowerCase().matchAll(/[a-z]{4,}/g)) {
+        if (!stopWords.has(word)) found.add(word);
+        if (found.size === 48) break;
+    }
+    return found;
+}
+
+function references(text) {
+    return [...text.matchAll(/\b(?:page|p\.)\s*(\d+)\b/gi)].map(match => Number(match[1]));
+}
+
+// Only an explicit, unambiguous literal replacement on a specified page can
+// change a reading. A later claim or a model's suggestion is not an erratum.
+function correction(text) {
+    // A question, negated instruction or choice isn't an authoritative change.
+    if (/\?|\b(?:do not|don't|no correction|not a correction|never|possibly|perhaps|could|might|or|if)\b/i.test(text) ||
+        [...text.matchAll(/\b(?:replace|change|should)\b/gi)].length !== 1) return null;
+    const forward = /\b(?:replace|change)\s+(.{1,100}?)\s+(?:with|to)\s+(.{1,100}?)(?=[.;](?:\s|$)|$)/i.exec(text);
+    const reverse = /\bshould\s+(?:be|read)\s+(.{1,100}?)\s+(?:instead of|rather than|not)\s+(.{1,100}?)(?=[.;](?:\s|$)|$)/i.exec(text);
+    const direct = /\b(?:page|p\.)\s*\d+[,:]?\s+(.{1,100}?)\s+should\s+(?:be|read)\s+(.{1,100}?)(?=[.;](?:\s|$)|$)/i.exec(text);
+    const edit = forward || (reverse && [null, reverse[2], reverse[1]]) || direct;
+    if (!edit) return null;
+    const clean = part => part.trim().replace(/,$/, '').replace(/^["“']|["”']$/g, '');
+    const before = clean(edit[1]);
+    const after = clean(edit[2]);
+    return before && after && before !== after ? { before, after } : null;
+}
+
+// Search the whole *effective* page, including words spanning block boundaries.
+// Don't change part of a number or silently edit just one half of a split phrase.
+function uniqueMatch(ids, reading, before) {
+    const parts = ids.map(reading);
+    const page = parts.join('');
+    let offset = -1;
+    for (let i = page.indexOf(before); i !== -1; i = page.indexOf(before, i + 1)) {
+        const end = i + before.length;
+        if (/[\p{L}\p{N}]/u.test(page[i - 1] || '') || /[\p{L}\p{N}]/u.test(page[end] || '')) continue;
+        if (/^\d/.test(before) && /(?:\d[.,]|[+−-])$/.test(page.slice(Math.max(0, i - 2), i))) continue;
+        if (/\d$/.test(before) && /^[.,]\d/.test(page.slice(end, end + 2))) continue;
+        if (offset >= 0) return null;
+        offset = i;
+    }
+    if (offset < 0) return null;
+    for (const [index, part] of parts.entries()) {
+        if (offset < part.length) return offset + before.length <= part.length ? { id: ids[index], offset } : null;
+        offset -= part.length;
+    }
+}
+
+export class KnowledgeMemory {
+    // Evidence quotes always refer to the current reading of a specific block.
+    facts = new Map();
+    changes = new Map();
+    concerns = new Map();
+    #uncited = new Map();
+    #terms = new Map();
+    #readings = new Map();
+    #seen = new Set();
+
+    constructor(source) { this.source = source; }
+
+    reading(id) { return this.#readings.get(id) ?? this.source.blocks.get(id).text; }
+
+    #flag(id, message) {
+        if (!this.concerns.has(id)) this.concerns.set(id, new Set());
+        this.concerns.get(id).add(message);
+    }
+
+    #forget(id) {
+        const facts = this.facts.get(id);
+        if (!facts) return;
+        for (const word of terms(facts.map(f => f.topic).join(' ') + ' ' + this.reading(id))) {
+            this.#terms.get(word)?.delete(id);
+        }
+        this.facts.delete(id);
+        this.#uncited.delete(id);
+    }
+
+    // Retain mechanically detected facts even if the draft missed them. Do not
+    // pass those off as model citations or add them to subsequent prompts.
+    evidence(id) {
+        return [...(this.facts.get(id) || []), ...(this.#uncited.get(id) || [])];
+    }
+
+    remember(id, facts, detected = []) {
+        this.#forget(id);
+        this.facts.set(id, facts);
+        if (detected.length) {
+            const quoted = new Set(facts.map(f => f.quote));
+            this.#uncited.set(id, detected.filter(f => !quoted.has(f.quote)));
+        }
+        const keywords = terms(facts.map(f => f.topic).join(' ') + ' ' + this.reading(id));
+        for (const keyword of keywords) {
+            if (!this.#terms.has(keyword)) this.#terms.set(keyword, new Set());
+            const posting = this.#terms.get(keyword);
+            // Permanently ignore a saturated posting instead of storing the
+            // same high-frequency header once for every page in the book.
+            if (posting?.size >= 64) this.#terms.set(keyword, null);
+            else posting?.add(id);
+        }
+    }
+
+    // Page references take priority. Rare terms then select *supporting* sources,
+    // never which primary blocks to read. Skip long postings on repeated headers.
+    related(block) {
+        const direct = new Set();
+        for (const page of new Set(references(this.reading(block.id)))) {
+            for (const id of this.source.onPage(block.file, page)) {
+                if (id !== block.id) direct.add(id);
+                if (direct.size === 4) return [...direct];
+            }
+        }
+        const siblings = this.source.onPage(block.file, block.page);
+        const adjacent = [siblings[block.index - 1], siblings[block.index + 1]].filter(Boolean);
+        const scores = new Map();
+        for (const word of terms(this.reading(block.id))) {
+            const ids = this.#terms.get(word);
+            if (!ids) continue;
+            for (const id of ids) scores.set(id, (scores.get(id) || 0) + 1 / ids.size);
+        }
+        const ranked = [...scores.keys()].sort((a, b) => scores.get(b) - scores.get(a));
+        return [...new Set([...direct, ...adjacent, ...ranked])].filter(id => id !== block.id).slice(0, 4);
+    }
+
+    // Idempotence matters when stopping and resuming in the middle of a window.
+    observe(block) {
+        if (this.#seen.has(block.id)) return [];
+        this.#seen.add(block.id);
+        const changed = new Set();
+        for (const line of block.text.split(/\r?\n/)) {
+            if (!/\b(?:correction|erratum|errata|corrigendum)\b/i.test(line)) continue;
+            const pages = references(line);
+            const edit = correction(line);
+            const ids = pages.length === 1 ? this.source.onPage(block.file, pages[0]) : [];
+            const match = edit && uniqueMatch(ids, id => this.reading(id), edit.before);
+            if (!match || match.id === block.id) {
+                this.#flag(block.id, 'Check this correction: no unique matching passage.');
+                for (const id of ids) {
+                    this.#flag(id, `Check the possible correction in ${block.id}.`);
+                    changed.add(id);
+                }
+                continue;
+            }
+            const { id, offset } = match;
+            const value = this.reading(id);
+            this.#forget(id);
+            this.#readings.set(id, value.slice(0, offset) + edit.after + value.slice(offset + edit.before.length));
+            if (!this.changes.has(id)) this.changes.set(id, []);
+            this.changes.get(id).push(Object.freeze({ ...edit, source: block.id }));
+            changed.add(id);
+        }
+        return changed;
+    }
+}
+
+export class GenerationMemory {
+    entries = new Map();
+    stale = new Set();
+    #usedBy = new Map();
+
+    put(record) {
+        const old = this.entries.get(record.id);
+        for (const id of old?.links || []) this.#usedBy.get(id)?.delete(record.id);
+        for (const id of record.links) {
+            if (!this.#usedBy.has(id)) this.#usedBy.set(id, new Set());
+            this.#usedBy.get(id).add(record.id);
+        }
+        this.entries.set(record.id, { ...record, revision: (old?.revision || 0) + 1 });
+        this.stale.delete(record.id);
+    }
+
+    flagConflict(id, witness) {
+        const record = this.entries.get(id);
+        if (record.conflict) return;
+        record.conflict = witness;
+        record.flags.push(id === witness ? 'Check for conflicting statements in this passage.'
+            : `Possible conflict with ${witness}. Compare the two sources.`);
+    }
+
+    // Only direct readers need invalidation: support contains source evidence,
+    // not other generated drafts. There is no recursive summary of summaries.
+    invalidate(id) {
+        if (this.entries.has(id)) this.stale.add(id);
+        for (const dependent of this.#usedBy.get(id) || []) this.stale.add(dependent);
+    }
+}

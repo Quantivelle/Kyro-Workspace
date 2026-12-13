@@ -39,22 +39,28 @@ Kyro-Workspace is a browser-based learning tool for working with PDF text. Add a
 
 1. Open the [live site](https://quantivelle.github.io/Kyro-Workspace/) and select **Launch Tool**.
 2. Review the privacy notice and add one or more PDFs.
-3. Add your own [OpenRouter API key](https://openrouter.ai/keys) in Settings to use AI features. An OpenRouter account may be required.
+3. Add your own [OpenRouter API key](https://openrouter.ai/keys) in Settings to use cloud AI features. An OpenRouter account may be required.
 4. Extract the document text, select a mode and generate your study material.
 
 The app is free to use. OpenRouter offers free models, but availability and rate limits can change, and paid models or usage may incur charges under your OpenRouter account. Check the selected model and provider pricing before use.
 
+### Try the Long document lab (experimental)
+
+From Upload or Notes, open **Long document lab**. Choose **Try a sample → Review sources** to see a later correction change a worked example without losing the original passage. You can also select PDFs. Source review checks the text without AI or a key.
+
+**On-device AI notes** requires a compatible browser with an already installed `LanguageModel`. It uses multiple local passes for one job, not one unlimited inference. No document is sent to a provider by the lab. Check flagged blocks and unreadable pages, then **Download text** before reloading or starting over. These results live only in the current tab, not Saved Notes. See [architecture and limitations](ARCHITECTURE.md#55-long-document-lab-experimental).
+
 ## How it works
 
 1. **Extract locally.** pdf.js reads your PDF in the browser. The PDF file itself is not uploaded by Kyro-Workspace.
-2. **Generate with your key.** When you use an AI feature, extracted text, your prompts and relevant chat context are sent directly to OpenRouter. Long content may be truncated.
+2. **Generate with your key.** When you use a cloud AI feature, extracted text, your prompts and relevant chat context are sent directly to OpenRouter. Long content may be truncated.
 3. **Read and save.** Responses are rendered as Markdown with math support. Notes and settings are stored in your browser, using IndexedDB with a localStorage fallback for notes.
 
-An internet connection is required to load the hosted site and use AI generation. Once the page is loaded, you can review local content without an AI connection; offline loading after a reload is not guaranteed.
+An internet connection is required to load the hosted site and use cloud AI generation. Once the page is loaded, you can review local content without an AI connection; offline loading after a reload is not guaranteed.
 
 ## Privacy & security
 
-- Your PDF file is processed locally; AI requests send document text and prompts to OpenRouter and its providers, subject to their policies.
+- Your PDF file is processed locally; cloud AI requests send document text and prompts to OpenRouter and its providers, subject to their policies.
 - Your API key is stored in browser localStorage and sent to OpenRouter to authenticate requests. Keep your device and browser profile secure.
 - Notes and chat data are stored locally. Clearing browser site data can remove them; **Settings → Clear All Data** removes Kyro's stored data after confirmation.
 - The app uses DOMPurify to sanitize rendered content and a Content Security Policy to restrict resource loading. No application-level analytics are included.
@@ -72,14 +78,15 @@ cd Kyro-Workspace
 python3 -m http.server 8080
 ```
 
-Open **http://localhost:8080/**. A local HTTP server is recommended for PDF worker and font loading. AI features still need an internet connection and an OpenRouter API key.
+Open **http://localhost:8080/**. A local HTTP server is recommended for PDF worker and font loading. Cloud AI features still need an internet connection and an OpenRouter API key.
 
 ## Project map
 
 ```text
 index.html       Landing page
 app.html         Browser application
-assets/js/       Extracted ES modules and legacy compatibility bridges
+assets/css/      Scoped component styles
+assets/js/       Browser ES modules and legacy compatibility bridges
 privacy.html     Privacy policy
 license.html     License information
 trademarks.html  Trademark guidelines
@@ -93,7 +100,7 @@ The app uses [pdf.js](https://mozilla.github.io/pdf.js/), [Marked](https://githu
 
 ## Development checks
 
-With Node.js installed, run:
+With Node.js 22 or later installed, run:
 
 ```bash
 node --test tests/*.cjs
