@@ -32,27 +32,6 @@ function marginKey(line, page, adjacent) {
     return '';
 }
 
-// A scan can have a selectable publisher stamp and *nothing else*. Treat
-// this narrow two-line notice like a page label, not a lesson or a negative
-// instruction. The caller only trims edges: a notice inside the text and
-// the complete original page (including all offsets) are still available.
-function* readingLines(text) {
-    let credit;
-    for (const line of text.matchAll(/[^\r\n]+/g)) {
-        const value = line[0].trim();
-        if (!value) continue;
-        if (credit) {
-            const prior = credit;
-            credit = null;
-            if (/^(?:not to be republished|all rights reserved)\.?$/i.test(value)) continue;
-            yield prior;
-        }
-        if (/^©[ \t]*[\p{L}][\p{L} .&-]{0,60}$/u.test(value)) credit = line;
-        else if (!pageLabel.test(value)) yield line;
-    }
-    if (credit) yield credit;
-}
-
 // Only remove whole edge lines, within a single file. Record slices against
 // original offsets so even a long, split page keeps all its existing addresses.
 export function marginReadings(source) {
@@ -63,7 +42,9 @@ export function marginReadings(source) {
         // Keep just the two outer lines on each side, even for a long
         // single-page export. Page labels inside the body are left alone.
         let first, second, penultimate, last;
-        for (const line of readingLines(page.text)) {
+        for (const line of page.text.matchAll(/[^\r\n]+/g)) {
+            const value = line[0].trim();
+            if (!value || pageLabel.test(value)) continue;
             if (!first) first = line;
             else second ??= line;
             penultimate = last;
