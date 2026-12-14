@@ -143,7 +143,7 @@ test('the lab is a lazy, consent- and busy-gated bridge with no provider, persis
   assert.match(bridge, /tryAcquireLock\('Long document lab'\)/);
   assert.match(bridge, /release: releaseGenLock/);
   assert.match(bridge, /pc-locked/);
-  const lab = ['modules/document-lab', 'core/document-memory', 'core/document-engine', 'core/document-checks', 'core/document-passages',
+  const lab = ['modules/document-lab', 'core/document-memory', 'core/document-engine', 'core/document-checks',
     'services/document-reader', 'services/browser-inference'].map(load).join('\n');
   assert.doesNotMatch(lab, /\b(?:window|globalThis)(?:\?*\.[\w$]|\[)|\bopenPdfDoc\b|\bgenLocked\b/);
   assert.doesNotMatch(bridge + lab, /innerHTML|insertAdjacentHTML|\bfetch\s*\(|localStorage|indexedDB|callAPI|DocuMind|\bKEY\b|console\./);
@@ -193,53 +193,4 @@ test('an active local dialog defers further endpoint checks without discarding t
   await pending;
   assert.equal(ctx.MODELS_VERIFYING, false);
   assert.deepEqual(calls, ['a', 'b', 'c', 'd']);
-});
-
-test('trailing and leading PDF spaces cannot fuse a footer or heading into a sentence', () => {
-  const part = (str, y) => ({ str, width: 50, height: 10, transform: [1, 0, 0, 1, 0, y] });
-  const text = pageText([part('Chapter 4 ', 100), part(' Mass is conserved. ', 70), part(' Page 5', 10)]);
-  assert.equal(text, 'Chapter 4 \n Mass is conserved. \n Page 5');
-});
-
-test('a malformed model answer is retried once with one citation, the full primary and no optional context', async () => {
-  const { SourceMemory } = await import('../assets/js/core/document-memory.js');
-  const { DocumentJob, documentText } = await import('../assets/js/core/document-engine.js');
-  const source = new SourceMemory();
-  const first = 'Moss absorbs water.';
-  // Although this passage contains a condition, a truncated response gives
-  // no evidence that this condition in particular was missed.
-  const second = 'On page 1, moss absorbs water. Do not submerge the whole plant.';
-  for (const [index, text] of [first, second].entries()) source.addPage({ file: 1, page: index + 1, name: 'Study', text });
-  const calls = [];
-  const model = {
-    inputQuota: 8192, measureInputUsage: Buffer.byteLength, destroy() {},
-    clone() {
-      const child = new EventTarget();
-      child.destroy = () => {};
-      child.prompt = (prompt, { responseConstraint }) => {
-        const data = JSON.parse(prompt.split('\n').at(-1));
-        const shape = responseConstraint.properties;
-        if (data.passage === second) calls.push({ data, shape });
-        if (shape.issues) return '{"issues":[]}';
-        if (data.passage === second && calls.length === 1) return '{"notes":"Unrelated partial answer';
-        return JSON.stringify({ notes: data.passage, facts: [{ topic: 'Moss', quote: data.passage }] });
-      };
-      return child;
-    }
-  };
-  const runtime = await openBrowserModel({ availability: () => 'available', create: () => model });
-  const job = new DocumentJob(source, { ai: true, task: 'Keep examples.' });
-  const result = await job.run({ runtime });
-  runtime.close();
-  assert.equal(result.passes, 5);
-  assert.equal(calls.length, 3);
-  assert.deepEqual(calls[0].data.support, [{ id: 'D1:P1:B1', excerpt: first }]);
-  assert.equal(calls[1].shape.facts.maxItems, 1);
-  assert.equal(calls[1].shape.facts.minItems, 1);
-  assert.deepEqual(calls[1].data, { task: 'Keep examples.', passage: second });
-  assert.ok(calls[2].shape.issues);
-  assert.equal(result.ready, 2);
-  assert.equal(result.withheld, 0);
-  assert.ok(result.complete);
-  assert.doesNotMatch([...documentText(job)].join(''), /Unrelated partial/);
 });

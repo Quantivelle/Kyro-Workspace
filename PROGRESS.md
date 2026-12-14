@@ -4,7 +4,7 @@
 >
 > **Project phase:** Local long-document research prototype
 >
-> **Application code changed in this update:** Yes — Long document lab accuracy, citations and separation of study material from source reports (see §7)
+> **Application code changed in this update:** Yes — optional browser-only document processing, independent of cloud generation (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -190,13 +190,12 @@ Next work:
 
 - **Availability / speed:** only a compatible *already installed* browser `LanguageModel` can write AI notes. Browser availability and throughput are not established on real student devices. Source review is useful without AI but is not AI generation. There is no shipped GGUF runtime.
 - **Completeness:** this is English text-layer processing, not OCR. Missing content inside an apparently readable page, reading order, tables, diagrams and math layout may escape detection. The source, records and export consume device RAM. Stop while opening a PDF restarts extraction; a pause after inventory preserves completed blocks in this tab only.
-- **Quality:** the original scripted material substitution is now caught, but these are checks, not proof. The same model reviews its own output. It may omit facts or approve unsupported claims. Conservative checks can flag a valid paraphrase or withhold a whole draft over one problem. Long tasks, malformed responses and uncertain corrections can still leave unresolved blocks. Use the originals in the full report for review.
-- **Relevance:** the margin detector can miss irregular running headers or mistake a repeated title for a header. The optional topic filter matches a literal phrase within a sentence, not synonyms, implied references, crossings between blocks or meaning. Ordinary free-form tasks still depend on the model. No new cross-window retention method has been introduced.
+- **Quality:** local prompts are bounded. Long tasks, unsupported replies and uncertain corrections can leave unresolved records. Exact quote matching and mechanical checks do not prove the notes are grounded or complete. The same model reviews its own output. A deliberately wrong material name escaped the scripted run's checks; see §7.
 - **Separate legacy issue:** in a controlled PDF fixture, the standard Extract path attempted a same-origin image load for text resembling an image tag. The lab rendered the same input as plain text without a request. Review the existing extraction renderer separately; no change to its sanitization in this experiment.
 
 ## 5. Next steps
 
-1. **Await approval before starting semantic retention research.** Next, evaluate the local engine on independently annotated long study material with a real model. Measure fact and condition retention, attribution, unsupported additions, corrections and usable output tokens separately from traversal and withheld drafts.
+1. **Next research task:** evaluate the local engine on annotated, long study material with a real model. Measure retained facts, exceptions, unsupported additions, corrections and output tokens separately from source coverage.
 2. Keep the existing cloud workflow available. Wait for separate approval before starting `NoteTaker` or its storage integration.
 3. In parallel only if requested, prepare the `AIChatInterface` extraction plan and provider-client boundary.
 4. Add focused tests before changing storage or transport behavior.
@@ -221,31 +220,6 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
-
-### 2026-12-12 — Long document lab: accuracy fixes
-
-**Reported:** unrelated material appeared in the results. Reproduced with two short PDFs sharing a class header: a history block became support for a science passage, page labels were detected as figures, and an unrelated sentence with “The” as its citation passed an otherwise empty model review.
-
-**Done**
-
-- Kept the original PDF text and addresses. The reading now hides recognized folios and repeated margins within each file, preserves numeric rows, prefers sentence boundaries and keeps likely wrapped statements together for checks. Neither the model nor a detected figure can make a page header into a cross-file reference.
-- Separated navigation from model context. Source keywords link only within one PDF and never feed the writer. Only explicit references and continuing passages can supply context. Reviews, repairs and corrections use the primary passage without optional excerpts. A malformed initial answer now uses the existing retry for one citation without clipping the primary or stitching together partial JSON. A single missed condition can be quoted back to the writer for repair; it is not spliced into the notes.
-- Added whole-span quote checks, relevant evidence checks and clause-level comparisons for unrelated additions, simple substitutions, swapped values, polarity and equations. No new inference service, model download, storage or change to the cloud workflow.
-- Added **Exact topic** and **Next match** to both modes, including offline Source review. Only sentences naming the topic qualify. Other blocks are marked outside the topic, not AI failures or missing source text. They still participate in corrections, final comparisons and the full report. The default is the whole document.
-- The reader and downloads share a release rule. AI drafts remain provisional until final comparisons finish. Drafts with unresolved issues, invalid reviews or missing evidence do not appear as study notes. The source report is separate, and a previous run is identified if the workspace upload has changed. **New run** uses the current selection. Source review is not generated content.
-
-**Verification**
-
-- `node --test tests/*.cjs`: **109 passed, 0 failed**. Added 21 regressions for engine and adapter boundaries. Strengthened the scripted benchmark to require detection of **both** planted errors and to exclude both affected blocks from the study export. Checked changed module syntax and whitespace with `node --check` and `git diff --check` plus the new module's whitespace and architecture entry.
-- **Scripted, not AI:** 515/515 readings checked (122,904 source words, 107,544 raw draft words; 1,038 scripted passes). Both the changed measurement and the wrong material name were caught despite a reviewer reporting no issues. 513 blocks were released; the two withheld blocks contained 20 cards, so 5,100 of the 5,120 test cards remained in the study download. The independent draft scorer still sees the two planted errors.
-- **Chromium 141:** keyboard and focus return, mobile (320×568, 360×640), compact and desktop layouts, 200% CSS zoom, lite and reduced motion. Exercised PDF cancellation, sample, issue navigation, a changed upload, mixed PDFs, margin-only and blank pages, both downloads, exact-topic navigation with and without matches, and a simulated browser model with a bad answer, valid repair, quoted focus, malformed response, pause/resume and private failure. With no AI notes passing checks, only the report was offered. Checked plain-text rendering, unrelated storage, saved note count and zero external requests in lab-only sessions. No installed browser model or provider was used.
-- **Non-AI PDF tests:** 303 pages, 102,635 study words, 303/303 blocks with text and no flags or gaps. The first calculation updated to 40 km/h, the last measurement survived, and originals including suppressed headers and the original duration were in the report, not the clean reading. A separate four-page PDF narrowed to two passages on evaporation, without the treaty date, astronomy or an unrelated calculation in the study text. A nonexistent topic showed no matches and offered only the report.
-- **Real local CPU smoke:** Qwen3 0.6B Q4_K_M, 8,192-token context. Both passages had drafts in eight local passes; the corrected example passed the release checks, and the erratum draft was withheld. The optional test now distinguishes raw draft metrics from released notes and requires the corrected example to pass the release rule.
-- **Four short classroom passages:** the same local weights on synthetic biology, geography, boiling point and optics examples. In one case the reviewer put “No factual errors found” in its error list, and the writer echoed that message instead of the lesson. The job now uses the remaining attempt to recheck an otherwise clean draft, without changing its contents. A second ambiguous review still fails. The rerun released 4/4 in nine passes. All four answers repeated the short input passages verbatim; that does not demonstrate original explanations. Added a simulated Chromium check and automated tests for approvals, repeated objections and failed rechecks.
-- **Why two retry paths:** with just the short-response retry, 10/10 blocks of the synthetic sensor test had drafts with 24/24 mass/unit pairs, but only the speed example passed review (0/24 released). Asking for a literal condition after *any* failure raised releases to 3/10 but broke the draft gate: 8/10 drafts, 18/24 pairs in drafts and 6/24 released. A truncated answer cannot identify a specific missing condition. The retry now distinguishes an unparseable initial response from a parsed draft with an omitted restriction. Simulated Chromium and adapter tests exercise both cases, including a malformed answer for a passage containing a restriction.
-- **Dense sensor regression:** Qwen3 0.6B Q4_K_M with `KYRO_GGUF_SHEETS=8`, the original 8,192-token context and short decode caps. 9,360 source tokens, 10/10 blocks drafted and checked, 35 local passes, peak measured prompt + reply 1,542 tokens. 614 draft tokens contained all 24 expected mass/unit pairs on the right pages. **Only 3/10 drafts passed** (corrected example and two logs): 124 released tokens, **6/24** mass/unit pairs. Seven were withheld, not treated as correct or filled in from the source. The optional test now fails if a sensor run retains no expected pair in *released* notes, in addition to the existing draft gates. These numbers do not score correct sample attribution or meaning.
-
-**Bugs / next task:** see §4.8. Dense material can still yield very sparse AI output. Test with an affected study PDF and the student's actual instructions if available. The separate cross-window semantic retention research is awaiting approval.
 
 ### 2026-12-12 — Long document lab (experimental)
 

@@ -8,13 +8,11 @@ export function pageText(items) {
     let previous;
     for (const item of items) {
         if (typeof item.str !== 'string') continue;
-        if (previous && !previous.hasEOL && !text.endsWith('\n')) {
+        if (previous && !previous.hasEOL && !/\s$/.test(text) && !/^\s/.test(item.str)) {
             const a = previous.transform;
             const b = item.transform;
-            // A trailing space does not mean the next item is on the same
-            // baseline. Merging a footer into a sentence changes its meaning.
             if (a && b && Math.abs(b[5] - a[5]) > Math.max(3, previous.height * 0.6)) text += '\n';
-            else if (a && b && b[4] - (a[4] + previous.width) > 1 && !/\s$/.test(text) && !/^\s/.test(item.str)) text += ' ';
+            else if (a && b && b[4] - (a[4] + previous.width) > 1) text += ' ';
         }
         text += item.str;
         if (item.hasEOL) text += '\n';

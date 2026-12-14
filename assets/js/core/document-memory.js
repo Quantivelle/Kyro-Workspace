@@ -1,5 +1,3 @@
-import { literalOffsets, marginReadings, words } from './document-passages.js';
-
 // The source is immutable. In particular a later erratum changes the reading
 // used by the writer, never the text a reader can inspect at the cited address.
 const pageId = (file, page) => `D${file}:P${page}`;
@@ -13,7 +11,6 @@ export function* splitSource(text, limit) {
     while (start < text.length) {
         let end = start;
         let bytes = 0;
-        let sentence = 0;
         let line = 0;
         let word = 0;
         while (end < text.length) {
@@ -22,12 +19,11 @@ export function* splitSource(text, limit) {
             if (bytes > limit) break;
             end += cp < 65536 ? 1 : 2;
             if (bytes > limit / 2) {
-                if ((cp === 32 || cp === 10) && /[.!?]/.test(text[end - 2])) sentence = end;
                 if (cp === 10) line = end;
                 if (cp === 32) word = end;
             }
         }
-        if (end < text.length) end = sentence || line || word || end;
+        if (end < text.length) end = line || word || end;
         yield { offset: start, text: text.slice(start, end) };
         start = end;
     }
@@ -65,9 +61,14 @@ export class SourceMemory {
     }
 }
 
-function continues(left, right) {
-    if (!left.trim() || !right.trim() || /[.!?;][”"')\]]?\s*$/.test(left)) return false;
-    return !/\n\s*$/.test(left) || /^\s*[a-z]/.test(right);
+const stopWords = new Set('about above after also another below between chapter could example following from have into more only page should that their then there these they this those using what when where which will with would'.split(' '));
+function terms(text) {
+    const found = new Set();
+    for (const [word] of text.toLowerCase().matchAll(/[a-z]{4,}/g)) {
+        if (!stopWords.has(word)) found.add(word);
+        if (found.size === 48) break;
+    }
+    return found;
 }
 
 function references(text) {
@@ -97,7 +98,11 @@ function uniqueMatch(ids, reading, before) {
     const parts = ids.map(reading);
     const page = parts.join('');
     let offset = -1;
-    for (const i of literalOffsets(page, before)) {
+    for (let i = page.indexOf(before); i !== -1; i = page.indexOf(before, i + 1)) {
+        const end = i + before.length;
+        if (/[\p{L}\p{N}]/u.test(page[i - 1] || '') || /[\p{L}\p{N}]/u.test(page[end] || '')) continue;
+        if (/^\d/.test(before) && /(?:\d[.,]|[+−-])$/.test(page.slice(Math.max(0, i - 2), i))) continue;
+        if (/\d$/.test(before) && /^[.,]\d/.test(page.slice(end, end + 2))) continue;
         if (offset >= 0) return null;
         offset = i;
     }
@@ -115,23 +120,12 @@ export class KnowledgeMemory {
     concerns = new Map();
     #uncited = new Map();
     #terms = new Map();
-    #base;
     #readings = new Map();
     #seen = new Set();
 
-    constructor(source) {
-        this.source = source;
-        this.#base = marginReadings(source);
-    }
+    constructor(source) { this.source = source; }
 
-    base(id) { return this.#base.get(id) ?? this.source.blocks.get(id).text; }
-    reading(id) { return this.#readings.get(id) ?? this.base(id); }
-
-    // Never index model labels, generated text or a different file's terms.
-    *#keywords(id) {
-        const { file } = this.source.blocks.get(id);
-        for (const word of words(this.reading(id), 4, 48)) yield `${file}:${word}`;
-    }
+    reading(id) { return this.#readings.get(id) ?? this.source.blocks.get(id).text; }
 
     #flag(id, message) {
         if (!this.concerns.has(id)) this.concerns.set(id, new Set());
@@ -139,8 +133,9 @@ export class KnowledgeMemory {
     }
 
     #forget(id) {
-        if (!this.facts.has(id)) return;
-        for (const word of this.#keywords(id)) {
+        const facts = this.facts.get(id);
+        if (!facts) return;
+        for (const word of terms(facts.map(f => f.topic).join(' ') + ' ' + this.reading(id))) {
             this.#terms.get(word)?.delete(id);
         }
         this.facts.delete(id);
@@ -160,7 +155,8 @@ export class KnowledgeMemory {
             const quoted = new Set(facts.map(f => f.quote));
             this.#uncited.set(id, detected.filter(f => !quoted.has(f.quote)));
         }
-        for (const keyword of this.#keywords(id)) {
+        const keywords = terms(facts.map(f => f.topic).join(' ') + ' ' + this.reading(id));
+        for (const keyword of keywords) {
             if (!this.#terms.has(keyword)) this.#terms.set(keyword, new Set());
             const posting = this.#terms.get(keyword);
             // Permanently ignore a saturated posting instead of storing the
@@ -170,8 +166,9 @@ export class KnowledgeMemory {
         }
     }
 
-    // Only explicit references and actual continuations are dependencies.
-    context(block) {
+    // Page references take priority. Rare terms then select *supporting* sources,
+    // never which primary blocks to read. Skip long postings on repeated headers.
+    related(block) {
         const direct = new Set();
         for (const page of new Set(references(this.reading(block.id)))) {
             for (const id of this.source.onPage(block.file, page)) {
@@ -180,35 +177,15 @@ export class KnowledgeMemory {
             }
         }
         const siblings = this.source.onPage(block.file, block.page);
-        const previous = siblings[block.index - 1];
-        const next = siblings[block.index + 1];
-        const text = this.reading(block.id);
-        if (previous && continues(this.reading(previous), text)) direct.add(previous);
-        if (next && continues(text, this.reading(next))) direct.add(next);
-        return [...direct].slice(0, 4);
-    }
-
-    // Topic matches are for navigation only, not evidence for another passage.
-    related(block, links = this.context(block)) {
-        if (links.length >= 4) return links;
-        const direct = new Set(links);
+        const adjacent = [siblings[block.index - 1], siblings[block.index + 1]].filter(Boolean);
         const scores = new Map();
-        for (const word of this.#keywords(block.id)) {
+        for (const word of terms(this.reading(block.id))) {
             const ids = this.#terms.get(word);
             if (!ids) continue;
-            for (const id of ids) {
-                if (id === block.id || direct.has(id)) continue;
-                const score = scores.get(id) || { hits: 0, weight: 0 };
-                score.hits++;
-                score.weight += 1 / ids.size;
-                scores.set(id, score);
-            }
+            for (const id of ids) scores.set(id, (scores.get(id) || 0) + 1 / ids.size);
         }
-        // One shared word does not make two passages related. A single-word
-        // heading is the exception when the passage explicitly names it.
-        const ranked = [...scores].filter(([id, score]) => score.hits >= 2 || /^\p{L}+$/u.test(this.reading(id).trim()))
-            .sort((a, b) => b[1].weight - a[1].weight);
-        return [...direct, ...ranked.map(([id]) => id)].slice(0, 4);
+        const ranked = [...scores.keys()].sort((a, b) => scores.get(b) - scores.get(a));
+        return [...new Set([...direct, ...adjacent, ...ranked])].filter(id => id !== block.id).slice(0, 4);
     }
 
     // Idempotence matters when stopping and resuming in the middle of a window.
@@ -216,8 +193,8 @@ export class KnowledgeMemory {
         if (this.#seen.has(block.id)) return [];
         this.#seen.add(block.id);
         const changed = new Set();
-        for (const line of this.base(block.id).split(/\r?\n/)) {
-            if (!/^\s*(?:[•*-]\s*)?(?:correction|erratum|errata|corrigendum)\b/i.test(line)) continue;
+        for (const line of block.text.split(/\r?\n/)) {
+            if (!/\b(?:correction|erratum|errata|corrigendum)\b/i.test(line)) continue;
             const pages = references(line);
             const edit = correction(line);
             const ids = pages.length === 1 ? this.source.onPage(block.file, pages[0]) : [];
@@ -235,7 +212,7 @@ export class KnowledgeMemory {
             this.#forget(id);
             this.#readings.set(id, value.slice(0, offset) + edit.after + value.slice(offset + edit.before.length));
             if (!this.changes.has(id)) this.changes.set(id, []);
-            this.changes.get(id).push(Object.freeze({ ...edit, offset, source: block.id }));
+            this.changes.get(id).push(Object.freeze({ ...edit, source: block.id }));
             changed.add(id);
         }
         return changed;

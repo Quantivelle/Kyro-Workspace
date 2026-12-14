@@ -4090,7 +4090,7 @@
             </div>
             <div class="doc-lab__body" id="labBody">
                 <div id="labSetup">
-                    <p>Read each passage in order, check figures and follow corrections. Each PDF is reviewed separately.</p>
+                    <p>Read every text passage in order. Follow links, check figures and revisit earlier notes when a later page corrects them.</p>
                     <div class="doc-lab__picker">
                         <strong id="labSelection">No PDFs selected</strong>
                         <div class="doc-lab__buttons">
@@ -4100,14 +4100,9 @@
                     </div>
                     <fieldset class="doc-lab__options">
                         <legend>Processing mode</legend>
-                        <label><input type="radio" name="labMode" value="source" id="labSource" checked><span><strong>Source review</strong>Read the PDF text with page labels and repeated margins hidden. No AI or summaries.</span></label>
+                        <label><input type="radio" name="labMode" value="source" id="labSource" checked><span><strong>Source review</strong>Original text, linked evidence and local checks. No AI.</span></label>
                         <label><input type="radio" name="labMode" value="ai" id="labAI" disabled><span><strong>On-device AI notes</strong><span id="labCapability">Checking for an installed browser model…</span></span></label>
                     </fieldset>
-                    <div class="doc-lab__task">
-                        <label for="labFocus">Exact topic (optional)</label>
-                        <input type="text" id="labFocus" aria-describedby="labFocusHint" placeholder="e.g. evaporation">
-                        <p id="labFocusHint" class="doc-lab__hint">Limit the study text to sentences that mention this word or phrase. Leave blank for all topics.</p>
-                    </div>
                     <div class="doc-lab__task" id="labTaskWrap" hidden>
                         <label for="labTask">Instructions for each passage</label>
                         <textarea id="labTask" rows="2" placeholder="Explain the concepts and keep every worked example."></textarea>
@@ -4117,9 +4112,7 @@
                 <p class="doc-lab__status" id="labStatus" role="status" aria-atomic="true"></p>
                 <progress id="labProgress" aria-label="Document processing" hidden></progress>
                 <div id="labResults" hidden>
-                    <p id="labPrevious" class="doc-lab__warning" hidden>These results are from a different selection. Choose New run to use the current upload.</p>
                     <p id="labStats" class="doc-lab__hint"></p>
-                    <label class="doc-lab__report"><input type="checkbox" id="labFullReport">Include originals, evidence and checks in the download</label>
                     <div id="labGaps"></div>
                     <div id="labReader">
                         <div class="doc-lab__nav">
@@ -4132,7 +4125,6 @@
                                 <span>Next</span>
                                 <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
                             </button>
-                            <button id="labMatch" type="button" hidden>Next match</button>
                             <button id="labFlag" type="button" hidden>Next issue</button>
                         </div>
                         <p id="labPosition" class="sr-only" role="status" aria-atomic="true"></p>
