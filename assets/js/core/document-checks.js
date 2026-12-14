@@ -1,4 +1,3 @@
-import { checkDefinitions } from './document-definitions.js';
 import { literalOffsets, pageLabel, sentences, words } from './document-passages.js';
 
 // Mechanical signals are not a score for factual correctness. Show the source
@@ -6,7 +5,7 @@ import { literalOffsets, pageLabel, sentences, words } from './document-passages
 const quantity = /(?<![\w.])[−+-]?\d+(?:[.,]\d+)*(?:\s*(?:km\/h|m\/s|km|kilomet(?:er|re)s?|met(?:er|re)s?|hours?|minutes?|seconds?|years?|kg|mg|cm|mm|ml|°[cf]|g|h|s|m)\b|\s*%)?/gi;
 const normalize = value => value.toLowerCase().replace(/\s+/g, '').replace(/−/g, '-')
     .replace(/hours?$/, 'h').replace(/seconds?$/, 's').replace(/kilomet(?:er|re)s?$/, 'km').replace(/met(?:er|re)s?$/, 'm');
-const exception = /\b(?:except|unless|excluding|only (?:if|when)|not|never|cannot|without)\b/i;
+const exception = /\b(?:except|unless|excluding|only if|not|never|cannot|without)\b/i;
 const negative = /\b(?:not|never|cannot|without|\w+n['’]t)\b/i;
 const withoutLabels = text => text.replace(/^[ \t]*\d{1,3}[.)][ \t]+(?=[A-Za-z])/gm, '')
     .replace(/^[ \t]*(?:class|grade|unit|chapter|section|lesson)\s+\d+(?=[ \t]*(?:[|:–—-]|$))/gim, '');
@@ -31,30 +30,6 @@ export function sourceFacts(text) {
         if (topic) facts.push({ topic, quote, origin: 'source' });
     }
     return facts;
-}
-
-// A failed draft about a series of labelled measurements can use a typed
-// retry. No list of answers goes to the model: it must find the observations
-// in the primary. Keep the expected labels and quantities for verification.
-export function observationSeries(text) {
-    const facts = sourceFacts(text);
-    const conditions = facts.filter(f => f.topic === 'Condition');
-    const figures = facts.filter(f => f.topic === 'Figure');
-    if (conditions.length !== 1 || conditions[0].quote.length > 400 || figures.length < 2 || figures.length > 8 ||
-        facts.length !== figures.length + 1) return null;
-    const rows = [];
-    for (const { quote } of figures) {
-        const match = /^(?:the\s+)?(?:sample|group|trial|case|batch|plot|specimen|plant|object|point)\s+([a-z0-9-]+)\b/i.exec(quote);
-        const values = quantities(quote).filter(value => /[a-z%]$/i.test(value));
-        // Short IDs such as A or S can be articles, units or trace symbols.
-        // A standalone observation needs a distinctive, unique name. Keep
-        // the usual passage retry (including full labels) for other readings.
-        const label = match?.[1];
-        if (!label || !/^[A-Z]/.test(label) || !words(label).size || values.length !== 1 ||
-            rows.some(row => row.label === label)) return null;
-        rows.push({ label, value: values[0] });
-    }
-    return { condition: conditions[0].quote, rows };
 }
 
 // One unambiguous distance/time example, matching units and positive duration.
@@ -178,15 +153,7 @@ function checkClaims(text, notes, speed, flags) {
             const terms = words(part);
             return terms.size >= 3 && !source.some(line => overlap(terms, line.terms));
         });
-        // A writer can preserve a whole short premise but invent its purpose
-        // ("the team scheduled a rest interval ... to recover from a game").
-        const extended = matches.some(line => {
-            const base = line.text.replace(/[.!?;]$/, '');
-            if (!claim.text.toLowerCase().startsWith(base.toLowerCase() + ' ')) return false;
-            const extra = words(claim.text.slice(base.length));
-            return extra.size >= 2 && !source.some(other => overlap(extra, other.terms) >= 2);
-        });
-        if (!best || (best === 1 && claim.terms.size >= 3) || unrelated || extended) {
+        if (!best || (best === 1 && claim.terms.size >= 3) || unrelated) {
             issues.add('A statement lacks support in this passage. Remove unrelated content.');
             continue;
         }
@@ -206,28 +173,6 @@ function checkClaims(text, notes, speed, flags) {
     flags.push(...issues);
 }
 
-// Two different exceptions can survive as words while trading places. When a
-// predicate is retained literally, check the restriction on THAT predicate,
-// not the presence of some other "unless" elsewhere in the notes.
-function detachedCondition(source, notes) {
-    const marker = /\b(?:unless|except|excluding|only (?:if|when))\b/i;
-    if (source === notes || !marker.test(source)) return false;
-    const rows = text => sentences(text).map(line => {
-        const statement = line.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.;]$/, '');
-        const at = statement.search(marker);
-        const head = (at < 0 ? statement : statement.slice(0, at)).trim().replace(/,$/, '');
-        return { head, condition: at < 0 ? '' : statement.slice(at) };
-    });
-    const readings = rows(source);
-    const drafts = rows(notes);
-    for (const { head, condition } of readings) {
-        if (!head || !condition) continue;
-        const same = drafts.filter(line => line.head === head);
-        if (same.length && !same.some(line => line.condition === condition)) return true;
-    }
-    return false;
-}
-
 export function compareNotes(text, notes) {
     const speed = speedCheck(text);
     const flags = checkCalculations(notes, speed);
@@ -238,7 +183,6 @@ export function compareNotes(text, notes) {
     const extra = [...numbers].filter(value => !original.has(value) && !(speed && value.endsWith(speed.units) && Math.abs(parseFloat(value) - speed.value) <= 0.005));
     if (extra.length) flags.push(`Check figure(s) not in the passage: ${extra.slice(0, 6).join(', ')}.`);
     if (exception.test(text) && !exception.test(notes)) flags.push('Check for a missing exception or negative statement.');
-    else if (detachedCondition(text, notes)) flags.push('Check which subject each exception or condition belongs to.');
     if (text.includes('=')) {
         // Check short literal formulas even when all their numbers survived.
         const math = value => value.replace(/\s/g, '').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
@@ -253,8 +197,7 @@ export function compareNotes(text, notes) {
 
 // A small, conservative cross-block check. Only match declarative sentences
 // with the same subject and predicate, never convert a disagreement into an edit.
-function* assertions(text, definitions) {
-    if (definitions) yield* definitions;
+function* assertions(text) {
     for (const line of sentences(text)) {
         const claim = line.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.]$/, '');
         if (claim.length > 180) continue;
@@ -272,8 +215,8 @@ export class ClaimIndex {
 
     // Called in document order *after* applying errata. Keep one witness for
     // each side rather than building all O(n²) pairs for a repeated statement.
-    *add(block, reading, definitions) {
-        for (const [key, value] of assertions(reading, definitions)) {
+    *add(block, reading) {
+        for (const [key, value] of assertions(reading)) {
             const subject = `${block.file}:${key}`;
             const group = this.#claims.get(subject);
             if (!group) {
@@ -296,12 +239,9 @@ const string = { type: 'string' };
 const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const fact = object({ topic: string, quote: string });
 const nonempty = { type: 'string', minLength: 1 };
-const citation = { type: 'array', items: object({ topic: nonempty, quote: nonempty }), minItems: 1, maxItems: 1 };
 export const responseSchemas = {
     write: object({ notes: string, facts: { type: 'array', items: fact, minItems: 1, maxItems: 5 } }),
-    retry: object({ notes: nonempty, facts: citation }),
-    observations: object({ notes: object({ condition: nonempty,
-        observations: { type: 'array', items: nonempty, minItems: 1, maxItems: 8 } }), facts: citation }),
+    retry: object({ notes: nonempty, facts: { type: 'array', items: object({ topic: nonempty, quote: nonempty }), minItems: 1, maxItems: 1 } }),
     check: object({ issues: { type: 'array', items: string, maxItems: 4 } })
 };
 
@@ -317,67 +257,17 @@ function exactQuote(source, quote) {
     return !literalOffsets(source, quote).next().done;
 }
 
-// Every line is generated, including the condition. Never fill gaps with a
-// ledger entry or use a citation as a replacement for a missing statement.
-function readObservations(value, target, flags) {
-    const { condition, observations } = value || {};
-    const expected = observationSeries(target);
-    if (!expected || typeof condition !== 'string' || !condition.trim() || !Array.isArray(observations) ||
-        !observations.length || observations.length > 8 || observations.some(s => typeof s !== 'string' || !s.trim())) {
-        throw new Error('Invalid observation notes');
-    }
-    if (condition.trim() !== expected.condition) flags.push('Recheck the missing or reworded condition.');
-    const assigned = new Set();
-    const matched = observations.every(line => {
-        const labels = expected.rows.filter(row => !literalOffsets(line, row.label).next().done);
-        if (labels.length !== 1 || assigned.has(labels[0])) return false;
-        assigned.add(labels[0]);
-        const numbers = quantities(line);
-        return numbers.length === 1 && numbers[0] === labels[0].value;
-    });
-    if (!matched || assigned.size !== expected.rows.length) flags.push('Keep each measurement with its original label and unit, once.');
-    return [condition, ...observations].join('\n');
-}
-
-// A critique is untrusted repair guidance, never evidence. A small writer
-// can echo the reviewer's own invented statements, even without the label.
-const reviewPrefix = 'Model review: ';
-function echoesReview(notes, source, feedback) {
-    const marker = /\bmodel review\s*:/i;
-    if (marker.test(notes) && !marker.test(source)) return true;
-    if (!feedback.length) return false;
-    const fold = value => value.toLowerCase().trim().replace(/\s+/g, ' ');
-    const draft = fold(notes);
-    const passage = fold(source);
-    for (const flag of feedback) {
-        if (!flag.startsWith(reviewPrefix)) continue;
-        for (const sentence of sentences(flag.slice(reviewPrefix.length))) {
-            const line = fold(sentence).replace(/[.!?;]$/, '');
-            if (words(line).size >= 2 && draft.includes(line) && !passage.includes(line)) return true;
-        }
-    }
-    return false;
-}
-
-export function readDraft(raw, source, { target = source, format = 'write', definitions = [], feedback = [] } = {}) {
-    const { notes: value, facts } = parseObject(raw);
-    const flags = [];
-    const notes = format === 'observations' ? readObservations(value, target, flags) : value;
+export function readDraft(raw, source, { target = source, format = 'write' } = {}) {
+    const { notes, facts } = parseObject(raw);
     const limit = responseSchemas[format].properties.facts.maxItems;
     if (typeof notes !== 'string' || !/[\p{L}\p{N}]/u.test(notes) || !Array.isArray(facts) || facts.length > limit) {
         throw new Error('Missing notes or invalid evidence');
     }
-    if (echoesReview(notes, target, feedback)) flags.push('The draft repeats review feedback. Check the original passage.');
     const evidence = [];
     // The writer still receives the entire passage. With an explicit focus,
     // don't force numbers from an unrelated paragraph back into the repair.
-    const projection = definitions.length ? checkDefinitions(notes, definitions) : { primary: notes, flags: [] };
-    flags.push(...projection.flags);
-    if (target) flags.push(...compareNotes(target, projection.primary));
-    else flags.push('The requested topic could not be located in this passage.');
-    // A citation of an unrelated primary sentence cannot be supported solely
-    // by wording or figures the writer brought in from a definition.
-    const concepts = words(projection.primary);
+    const flags = target ? compareNotes(target, notes) : ['The requested topic could not be located in this passage.'];
+    const concepts = words(notes);
     if (target !== source) {
         // Even a true sentence from the same block can be off topic. Detect
         // distinctive words brought in from the excluded part of the passage.
@@ -385,7 +275,7 @@ export function readDraft(raw, source, { target = source, format = 'write', defi
         for (const term of words(target)) outside.delete(term);
         if (overlap(concepts, outside) >= 2) flags.push('The notes include material outside the requested topic.');
     }
-    const figures = new Set(quantities(projection.primary));
+    const figures = new Set(quantities(notes));
     for (const fact of facts) {
         if (typeof fact?.topic !== 'string' || !fact.topic.trim() || fact.topic.length > 96 ||
             typeof fact.quote !== 'string' || !exactQuote(source, fact.quote.trim())) {
@@ -401,7 +291,7 @@ export function readDraft(raw, source, { target = source, format = 'write', defi
         if (quote !== source.trim() && words(quote).size < 2 && !quote.includes('=') && !labelledValue) {
             flags.push('The citation is too short. Quote a whole supporting statement.');
         }
-        if (!projection.primary.includes(quote) && !overlap(words(quote), concepts) && !overlap(quantities(quote), figures)) {
+        if (!notes.includes(quote) && !overlap(words(quote), concepts) && !overlap(quantities(quote), figures)) {
             flags.push('The cited text does not support the notes. Quote the relevant statement.');
         }
         // Do not display invented concept names as if the author supplied them.
@@ -429,5 +319,5 @@ export function readReview(raw) {
     const unique = [...new Set(issues.map(issue => issue.trim()))];
     const problems = unique.filter(issue => !approval.test(issue));
     if (unique.length && !problems.length) throw new AmbiguousReview();
-    return problems.map(issue => reviewPrefix + issue);
+    return problems.map(issue => `Model review: ${issue}`);
 }

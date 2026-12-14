@@ -46,8 +46,7 @@ function renderBlock(host, job, id, jump) {
     if (job.ai && !job.finished && record.notes && !record.flags.length) add(host, 'p', 'Resume to finish checking this draft.');
     if (record.outside) add(host, 'p', 'This passage does not mention the requested topic.');
     if (body) {
-        const label = record.resultsOnly ? 'AI notes · Condition and measurements only' : 'AI notes';
-        add(host, 'p', job.ai ? label : job.focus ? 'Matching sentences' : changes.length ? 'Corrected reading' : 'Source text', 'eyebrow');
+        add(host, 'p', job.ai ? 'AI notes' : job.focus ? 'Matching sentences' : changes.length ? 'Corrected reading' : 'Source text', 'eyebrow');
         add(host, 'p', body, 'text');
     }
     if (record.speed && !job.ai) add(host, 'p', 'Speed check: ' + record.speed.calculation);
@@ -65,11 +64,6 @@ function renderBlock(host, job, id, jump) {
     const facts = job.knowledge.evidence(id);
     const citations = facts.filter(fact => fact.origin === 'citation');
     const detected = facts.filter(fact => fact.origin === 'source' && topicReading(fact.quote, job.focus));
-    const page = sourceId => job.source.blocks.get(sourceId).page;
-    for (const definition of record.definitions) {
-        details(`Earlier definition: ${definition.term} · Page ${page(definition.id)}`, definition.quote);
-        if (definition.condition) details(`Condition · Page ${page(definition.conditionId)}`, definition.condition);
-    }
     if (body && citations.length) details(`Quoted from the passage (${citations.length})`, citations.map(f => f.quote).join('\n'));
     if (detected.length) details(`Detected in the source (${detected.length})`, detected.map(f => `${f.topic} · ${f.quote}`).join('\n'));
     if ((job.ai || job.focus) && changes.length) details('Corrected reading', job.knowledge.reading(id));
@@ -147,10 +141,8 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         matches = [];
         job.ids.forEach((id, position) => {
             if (flagged.has(id)) review.push(position);
-            const entry = job.generation.entries.get(id);
-            if ((job.focus || entry?.definitions.length) && job.studyText(id)) matches.push(position);
+            if (job.focus && job.studyText(id)) matches.push(position);
         });
-        get('Match').textContent = job.focus ? 'Next match' : 'Next linked note';
         get('Match').hidden = !matches.length || report.total < 2;
         get('Flag').hidden = !review.length;
         get('Reader').hidden = !report.total;
@@ -159,7 +151,6 @@ export function createDocumentLab({ dialog, modelAPI, acquire, release, openPdf,
         const stats = [job.ai ? 'On-device AI' : 'Source review · No AI',
             `${report.ready}/${report.total} blocks with ${job.ai ? 'notes' : 'text'}`];
         if (job.focus) stats.push(`Topic: “${job.focus}”`, `${report.outside} outside topic`);
-        else if (matches.length) stats.push(`${matches.length} using earlier definitions`);
         if (report.pending) stats.push(`${report.pending} pending`);
         if (review.length) stats.push(`${review.length} flagged`);
         if (report.gaps) stats.push(`${report.gaps} source gap${report.gaps === 1 ? '' : 's'}`);
