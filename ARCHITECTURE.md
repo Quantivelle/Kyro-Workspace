@@ -2,7 +2,7 @@
 
 > **Status:** Current-state audit and planned static architecture
 >
-> **Audited:** 2026-12-12
+> **Audited:** 2026-12-08
 >
 > **Runtime:** Browser only
 >
@@ -18,7 +18,7 @@ The current product is a small static site with one large application page:
 - `app.html` is the browser application and currently contains nearly all application HTML, CSS, and JavaScript.
 - Browser storage holds notes, chats, settings, consent state, and the user's API key.
 - PDF parsing happens locally with pdf.js.
-- Standard AI generation uses direct browser `fetch` requests to OpenRouter with a user-provided key. The optional Long document lab runs independently in the tab with an installed browser model or a non-AI source review.
+- AI generation uses direct browser `fetch` requests to OpenRouter with a user-provided key.
 - Third-party browser libraries and fonts are vendored in the repository rather than loaded from runtime CDNs.
 
 The next phase should **extract concerns incrementally** into native ES modules while preserving the working monolith through compatibility adapters.
@@ -35,23 +35,13 @@ The next phase should **extract concerns incrementally** into native ES modules 
 ├── index.html                 # Landing page
 ├── app.html                   # Browser application; inline CSS and JS
 ├── assets/
-│   ├── css/
-│   │   └── document-lab.css   # Scoped launcher, dialog and block reader
 │   └── js/
-│       ├── legacy-document-bridge.js # Lazy lab mount, consent, file snapshot and locks
 │       ├── legacy-title-bridge.js # Narrow classic-script compatibility API
 │       ├── legacy-generation-bridge.js # Generation-feedback compatibility API
 │       ├── legacy-extraction-bridge.js # Extraction-feedback compatibility API
 │       ├── core/
-│       │   ├── document-memory.js # Source, evidence and generated records
-│       │   ├── document-checks.js # Verification, numeric checks and response parsing
-│       │   ├── document-engine.js # Context budgeting, job cursor, rechecks and export
 │       │   └── title-generator.js # Pure 4–6 word saved-note title logic
-│       ├── services/
-│       │   ├── browser-inference.js # Installed on-device LanguageModel adapter
-│       │   └── document-reader.js # Sequential pdf.js text-layer inventory
 │       └── modules/
-│           ├── document-lab.js # Dialog lifecycle, review, pause and download
 │           ├── generation-feedback.js # Progress card + first-response skeleton
 │           └── extraction-feedback.js # Standalone local PDF progress card
 ├── privacy.html               # Privacy policy
@@ -82,9 +72,6 @@ The next phase should **extract concerns incrementally** into native ES modules 
 │   ├── katex-fonts/
 │   └── standard_fonts/
 └── tests/
-    ├── document-engine.cjs    # Memory, verification, interruptions and synthetic scale
-    ├── document-lab.cjs       # PDF, installed model, bridge and discovery boundaries
-    ├── local-gguf.mjs         # Optional CPU experiment with local weights (dev only)
     ├── pages.cjs              # Metadata, landmarks, assets, sitemap, branding
     ├── regression.cjs         # Model pricing, storage fallback, stream abort, generation lifecycle
     ├── title-generator.cjs    # Grounded title output, fallbacks, cancellation, bridge boundary
@@ -94,7 +81,7 @@ The next phase should **extract concerns incrementally** into native ES modules 
                                # DOM-rebuild safety, no layout transitions, lite mode
 ```
 
-There is currently no root `/src` or `/modules` directory. The small `/assets/js` tree contains the first incremental extractions: the pure saved-note title generator, the dependency-injected generation-feedback controller, and the dependency-injected extraction-feedback controller, each with a narrow legacy bridge. The experimental long-document engine, services and UI are native modules from the start. The rest of the application remains in the static `app.html` monolith.
+There is currently no root `/src` or `/modules` directory. The small `/assets/js` tree contains the first incremental extractions: the pure saved-note title generator, the dependency-injected generation-feedback controller, and the dependency-injected extraction-feedback controller, each with a narrow legacy bridge. The rest of the application remains in the static `app.html` monolith.
 
 ## 3. Current runtime architecture
 
@@ -109,7 +96,6 @@ index.html
                          ├── Consent gate
                          ├── Onboarding
                          ├── Header / upload workspace
-                         ├── Long document lab (optional, local)
                          ├── Generator tabs and output areas
                          ├── Saved Notes panel
                          ├── Settings panel
@@ -123,8 +109,8 @@ index.html
 `app.html` currently loads:
 
 1. A small inline head script that enables `html.lite` for slow or low-capability devices.
-2. Vendored deferred scripts: DOMPurify, Marked, KaTeX, and KaTeX auto-render. pdf.js and its worker load on demand, including when a lab PDF is opened.
-3. External ES-module bridges exposing the pure title generator as `window.KyroTitleGenerator` and the generation/extraction feedback controllers as `window.KyroGenerationFeedback` / `window.KyroExtractionFeedback` for the classic script. `legacy-document-bridge.js` adds no global API; it imports the lab on the first consented launch.
+2. Vendored deferred scripts: DOMPurify, pdf.js, Marked, KaTeX, and KaTeX auto-render.
+3. External ES-module bridges exposing the pure title generator as `window.KyroTitleGenerator` and the generation/extraction feedback controllers as `window.KyroGenerationFeedback` / `window.KyroExtractionFeedback` for the classic script.
 4. An inline splash-screen script.
 5. An inline consent script exposing `window.KyroConsent`.
 6. An inline storage script exposing `window.DocuMindSave`.
@@ -161,7 +147,7 @@ Rules for new components:
 
 ## 4. Existing core modules and logical sections
 
-The table includes both logical modules still inside `app.html` and their external module boundaries.
+These are **logical modules inside `app.html`**, not separate files.
 
 | Current module/section | Current location or API | Purpose |
 | :--- | :--- | :--- |
@@ -172,7 +158,6 @@ The table includes both logical modules still inside `app.html` and their extern
 | BYOK/configuration | Large classic script; `KEY`, `setApiKey`, `getApiKey` | Loads/stores the OpenRouter key, manages fallback and live model lists, caches model metadata, and selects the active model. |
 | Model discovery | `refreshLiveModels`, `verifyLiveModels` | Fetches free text models, filters non-text models, checks endpoints, and caches results. |
 | PDF workspace | `files`, `ext`, `extract`, `viewFile` | Accepts PDFs, extracts text locally with pdf.js, tracks files, and renders the inline PDF viewer. |
-| Long document lab | `assets/js/legacy-document-bridge.js` → `modules/document-lab.js` | Mounts the opt-in local reader and runs a separate in-memory document job (§5.5) under the same workspace lock. |
 | Generation pipeline | `window.DocuMindPipeline` | Coordinates understanding, topic mapping, content generation, review, revision, validation, caching, and cancellation. |
 | API transport | `callAPI`, `callAPIWithRetry` | Sends direct OpenRouter chat-completion requests, streams SSE responses, handles model fallback, retries, continuation, and aborts. |
 | Stream renderer | `StreamRenderer`; `window.__SM` | Buffers and renders streamed Markdown at a controlled rate. |
@@ -290,7 +275,7 @@ User selects PDF
     → User can save the output through DocuMindSave
 ```
 
-The PDF file itself is not uploaded by Kyro-Workspace. Extracted text and prompts are sent to OpenRouter when the user invokes **cloud** generation, not by the local lab.
+The PDF file itself is not uploaded by Kyro-Workspace. Extracted text and prompts are sent to OpenRouter when the user invokes AI generation.
 
 ### 5.3 Save and reopen a note
 
@@ -319,46 +304,6 @@ Chat input
     → localStorage (`documind_ai_chats`)
     → Optional note update through DocuMindSave
 ```
-
-### 5.5 Long document lab (experimental)
-
-```text
-Upload or Notes → lazy bridge → native dialog → sample / selected files
-    → shared busy lock → readDocuments(openPdfDoc) → SourceMemory (pages, blocks, gaps)
-    → DocumentJob: every block, then invalidated blocks
-        → KnowledgeMemory: readings, evidence, page references, corrections
-        → Source review (no model) OR MemoryController + installed LanguageModel
-            → write → check → bounded repair / review → explicit unresolved items
-        → GenerationMemory: output by source ID, links, flags, revision
-    → final comparison of effective readings → one-block reader / documentText → local .txt download
-```
-
-This path uses neither the OpenRouter transport nor the notes store. A job can exceed the active context **in aggregate**: one local model, multiple bounded prompts, no provider inference request. It does not change the maximum size or capability of any individual inference. Source review is a separate, explicit non-generative mode; unavailable AI never silently switches modes.
-
-**Ownership and invariants**
-
-- The bridge checks `KyroConsent`, snapshots `files`, injects `openPdfDoc`, `dl`, `generationFrame`, the existing generation lock and the browser's `LanguageModel`. The dialog can select its own PDFs without mutating `files` or `ext`. Relocking consent dismisses the modal. Neither the lab nor its model has a reference to chat, the provider client or the key.
-- **Source memory:** the reader asks pdf.js for the text layer before legacy HTML cleanup. It releases successive pages/files, keeps duplicates and numeric lines, records unreadable pages and failed files, and preserves text with physical PDF page IDs. Blocks `D<file>:P<page>:B<block>` partition those strings at up to 2,800 UTF-8 bytes, with UTF-16 offsets. Coverage is of *detected text*, not diagrams, correct layout, OCR or the original PDF bytes.
-- **Controller:** the ordered primary queue is exhaustive. Explicit page links, adjoining block edges and rare terms select up to four optional excerpts, not which blocks to read. Rechecks prioritize evidence from the changed dependencies. In AI mode an installed model must report `available`, expose prompt measurement, support clean session clones and have at least 4,096 tokens. The controller caps the scheduling window at 8,192 tokens, reserves a quarter for a draft or 512 for a review plus 192 for formatting, and measures the serialized prompt. Support may be dropped; an oversized required task/passage is flagged, not silently truncated. The browser controls actual decoding; overflows and over-budget replies are rejected. `peak` sums measured prompt and reply for accepted passes, not a hardware memory metric.
-- **Knowledge memory:** literal quotes must match the current reading. Detected source facts remain in the ledger even when absent from a draft. They are labelled separately from model citations and never appended to the model’s notes. Keep the original and an ordered change log separately. Apply only recognized, page-addressed, single-match literal errata in the same file (e.g. `Correction: On page 1, change 2 hours to 3 hours.`). Ambiguity is for human review. The physical page index may differ from a printed page number. The keyword index skips saturated terms.
-- **Generation memory:** records reference primary IDs and supporting source IDs, never recursively generated summaries. On a change, invalidate the old reading and direct consumers, hide stale drafts, then revisit once after the main sweep. The cursor, revisions and outstanding checks survive a pause in this tab. Stop during extraction discards that partial inventory. A resumed AI run reopens a model session. New run, workspace Clear and reload discard the lab job; there is no new storage key or database.
-- **Verification:** parse the response shape, validate quotes, compare quantities/units and exception/equation signals, and check limited arithmetic and simple speed problems without executing expressions. The same model critiques the draft for semantic issues; allow at most one repair and another review per visit. A final incremental comparison flags possible disagreements between short, similarly worded numeric or negated statements. These are heuristics, not a proof. `finished` means the queue and comparison pass ended, not that all notes exist or are correct. `complete` additionally requires nonempty output for every block and no known gaps or flags.
-- The dialog renders plain text only, one block and at most 20 gap rows at once. The download includes original passages, corrections, AI evidence, pending work and the full gap list, bypassing the normal saved-note projection. The job and text export still require RAM proportional to the material. A hard reload cannot resume it.
-
-**Testing the experiment**
-
-Run `node --test tests/*.cjs` with Node 22. The synthetic scheduling test uses byte counts and a scripted writer with planted mistakes; it is **not** an inference-quality or model-token benchmark. It scores the notes separately from the source appendix.
-
-For an optional real-weight trial, provide a compatible local instruction GGUF and a matching prebuilt `node-llama-cpp` binding **outside the checkout**. Example for Linux x64, with the tested versions:
-
-```sh
-npm install --prefix /tmp/kyro-gguf --ignore-scripts --omit=optional --no-audit --no-fund \
-  node-llama-cpp@3.22.4 @node-llama-cpp/linux-x64@3.22.4
-NODE_PATH=/tmp/kyro-gguf/node_modules KYRO_GGUF=/absolute/path/to/model.gguf \
-  node --test tests/local-gguf.mjs
-```
-
-Without `KYRO_GGUF` the test skips. Add `KYRO_GGUF_SHEETS=8` for a slower synthetic sensor-log trial: a worked example, intervening logs, then an erratum. The diagnostic counts source and final-note tokens using that model's tokenizer, plus matches for expected mass/unit pairs in the correct page's notes. It does **not** score correct attribution to each sample, raw traces, or semantic fidelity. The CPU adapter uses one model and resets history per prompt with constrained JSON and short reply caps. It is a developer experiment, not a service or a way to load GGUF in the shipped browser application. No weights or npm packages are shipped.
 
 ## 6. Persistence map
 
@@ -392,8 +337,6 @@ Current external endpoints:
 | `GET` | `https://openrouter.ai/api/v1/models` | None | Discover available models |
 | `GET` | `https://openrouter.ai/api/v1/models/{model}/endpoints` | Bearer key when available | Check model endpoint availability |
 | `POST` | `https://openrouter.ai/api/v1/chat/completions` | Bearer user key | Generate, stream, review, and chat |
-
-A lab-only visit does not initiate provider discovery. The regular Extract action now starts the background model catalogue schedule instead of page load; Settings can still request the catalogue. Background checks wait or skip while the lab is open. This does not cancel requests already initiated through standard features, change the provider endpoints, or prevent same-origin static asset loads.
 
 Current CSP `connect-src` allows `'self'` and `https://openrouter.ai` only.
 
@@ -606,7 +549,7 @@ AIChatInterface
 - If the API key is missing, direct the user to Settings without making a request.
 - If the provider rejects the key, show an actionable message and keep the key out of logs.
 - If the network fails or a stream stalls, support cancellation and preserve any usable partial response.
-- For cloud generation, use the existing model fallback strategy. The lab never falls back to a provider or downloads weights automatically.
+- If a model is unavailable, use the existing model fallback strategy.
 - If AI output is incomplete or invalid, do not silently present it as verified study material.
 
 ## 13. Non-goals
