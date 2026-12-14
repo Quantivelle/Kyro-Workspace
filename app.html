@@ -7,7 +7,6 @@
     <script type="module" src="assets/js/legacy-title-bridge.js"></script>
     <script type="module" src="assets/js/legacy-generation-bridge.js"></script>
     <script type="module" src="assets/js/legacy-extraction-bridge.js"></script>
-    <script type="module" src="assets/js/legacy-document-bridge.js"></script>
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <meta http-equiv="X-Frame-Options" content="DENY">
@@ -2623,7 +2622,6 @@
         .tm-mark { display:inline-flex; align-items:center; gap:0.4rem; color:var(--tx1); font-weight:700; text-decoration:none; }
         .tm-mark img { height:15px; width:auto; display:block; -webkit-user-drag:none; }
     </style>
-    <link rel="stylesheet" href="assets/css/document-lab.css">
 </head>
 <body>
     <noscript><p style="padding:1rem;background:#fff3cd;color:#171e19">JavaScript is required to use the study tool. Please enable it and reload, or <a href="index.html">return to the home page</a>.</p></noscript>
@@ -3828,10 +3826,6 @@
                     </button>
                     <span class="fc" id="fc">0 files</span>
                 </div>
-                <button class="lab-launch" type="button" data-open-lab aria-haspopup="dialog">
-                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1zM12 5v15"/></svg>
-                    <span>Long document lab</span><span class="lab-launch__tag">On device</span>
-                </button>
                 <div class="extraction-inline" id="extractionInline" role="status" aria-live="polite" aria-atomic="true" hidden>
                     <span class="extraction-inline__dot" aria-hidden="true"></span>
                     <span id="extractionInlineText">Starting PDF processing…</span>
@@ -3970,7 +3964,6 @@
                             <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><rect x="1" y="1" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><line x1="3" y1="4.5" x2="10" y2="4.5" stroke="currentColor" stroke-width="1.3"/><line x1="3" y1="7.5" x2="10" y2="7.5" stroke="currentColor" stroke-width="1.3"/><line x1="3" y1="10.5" x2="8" y2="10.5" stroke="currentColor" stroke-width="1.3"/></svg>
                             Study Pack
                         </button>
-                        <button class="lab-launch lab-launch--compact" type="button" data-open-lab aria-haspopup="dialog">Long document lab</button>
                     </div>
                     <div class="output-wrap">
                         <button class="save-btn" data-save="no" title="Save notes"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8v12l-4-2-4 2V2z"/></svg> Save</button>
@@ -4078,131 +4071,6 @@
     </div>
 
     <div class="tw" id="tw"></div>
-
-    <template id="documentLabTemplate">
-        <dialog class="doc-lab" id="documentLab" aria-labelledby="labTitle" aria-describedby="labPrivacy">
-            <div class="doc-lab__head">
-                <div>
-                    <p class="doc-lab__eyebrow">Kyro <span aria-hidden="true">/</span> On device</p>
-                    <h2 id="labTitle" class="doc-lab__title">Long document lab</h2>
-                </div>
-                <button type="button" class="doc-lab__close" id="labClose" aria-label="Close long document lab" autofocus>×</button>
-            </div>
-            <div class="doc-lab__body" id="labBody">
-                <div id="labSetup">
-                    <p>Read each PDF in order, find chapters and compare notes with the original pages. Chapter detection works best with a contents page or numbered headings.</p>
-                    <div class="doc-lab__picker">
-                        <strong id="labSelection">No PDFs selected</strong>
-                        <div class="doc-lab__buttons">
-                            <label class="doc-lab__file" for="labFiles">Choose PDFs<input type="file" id="labFiles" accept=".pdf,application/pdf" multiple></label>
-                            <button type="button" id="labExample">Try a sample</button>
-                        </div>
-                    </div>
-                    <fieldset class="doc-lab__options">
-                        <legend>Processing mode</legend>
-                        <label><input type="radio" name="labMode" value="source" id="labSource" checked><span><strong>Source review</strong>Read the PDF text with page labels and repeated margins hidden. No AI or summaries.</span></label>
-                        <label><input type="radio" name="labMode" value="ai" id="labAI" disabled><span><strong>On-device AI notes</strong><span id="labCapability">Checking for an installed browser model…</span></span></label>
-                    </fieldset>
-                    <div class="doc-lab__task">
-                        <label for="labFocus">Exact topic (optional)</label>
-                        <input type="text" id="labFocus" aria-describedby="labFocusHint" placeholder="e.g. evaporation">
-                        <p id="labFocusHint" class="doc-lab__hint">Limit the study text to sentences that mention this word or phrase. Leave blank for all topics.</p>
-                    </div>
-                    <div class="doc-lab__task" id="labTaskWrap" hidden>
-                        <label for="labFormat">Study format</label>
-                        <select id="labFormat" aria-describedby="labFormatHint">
-                            <option value="detailed">Detailed notes</option>
-                            <option value="concise">Concise notes</option>
-                            <option value="questions">Self-check questions</option>
-                        </select>
-                        <p class="doc-lab__hint" id="labFormatHint"></p>
-                        <label class="doc-lab__check"><input type="checkbox" id="labShort"> <span>Short passages: about 700 characters per note</span></label>
-                        <p class="doc-lab__hint" id="labShortHint">A few whole sentences per note, with PDF line wraps joined. Slower, but useful when a small installed model returns short or empty notes on long textbook pages. Notes carry less context than full-page notes.</p>
-                        <label for="labTask">Instructions for each passage</label>
-                        <textarea id="labTask" rows="2" aria-describedby="labTaskHint" placeholder="Explain the concepts and keep every worked example."></textarea>
-                        <p class="doc-lab__hint" id="labTaskHint">Leave Exact topic blank to let the model explain terms using earlier definitions from the same PDF.</p>
-                    </div>
-                </div>
-                <p class="doc-lab__hint" id="labPrivacy">No cloud AI. Work stays in this tab until cleared or reloaded. English text only: check scans, diagrams and formulas against the PDF.</p>
-                <p class="doc-lab__status" id="labStatus" role="status" aria-atomic="true"></p>
-                <progress id="labProgress" aria-label="Document processing" hidden></progress>
-                <div id="labResults" hidden>
-                    <p id="labPrevious" class="doc-lab__warning" hidden>These results are from a different selection. Choose New run to use the current upload.</p>
-                    <p id="labStats" class="doc-lab__hint"></p>
-                    <details class="doc-lab__counts" id="labCounts" hidden>
-                        <summary>Token counts</summary>
-                        <p id="labTokens"></p>
-                        <p>The model counts each current passage once. Released text excludes checks, citations and rejected drafts. Wording can repeat the source.</p>
-                    </details>
-                    <details class="book-guide" id="labGuide" hidden>
-                        <summary><span id="labGuideTitle">Chapters &amp; pages</span><span class="book-guide__count" id="labGuideCount"></span></summary>
-                        <div class="book-guide__body">
-                            <p class="book-guide__help" id="labGuideHint"></p>
-                            <form id="labPageForm" class="book-guide__controls">
-                                <label for="labFileNumber" id="labFileLabel">File</label>
-                                <input id="labFileNumber" type="number" min="1" value="1" required inputmode="numeric">
-                                <label for="labPageNumber">PDF page</label>
-                                <input id="labPageNumber" type="number" min="1" required inputmode="numeric">
-                                <button type="submit">Go</button>
-                                <button type="button" id="labLayout" hidden>Next layout warning</button>
-                            </form>
-                            <p class="book-guide__help" id="labPageHint" role="status"></p>
-                            <ol class="book-guide__list" id="labSectionList" aria-label="Textbook sections"></ol>
-                            <div class="book-guide__controls" id="labSectionNav" hidden>
-                                <button type="button" id="labEarlier">Earlier sections</button>
-                                <span class="book-guide__help" id="labSectionRange" role="status"></span>
-                                <button type="button" id="labLater">Later sections</button>
-                            </div>
-                        </div>
-                    </details>
-                    <p class="doc-lab__hint" id="labMarks" role="status" hidden></p>
-                    <label class="doc-lab__report"><input type="checkbox" id="labFullReport">Include originals, evidence and checks in the download</label>
-                    <div id="labGaps"></div>
-                    <section class="book-page" id="labPreview" aria-labelledby="labPageTitle" hidden>
-                        <div class="book-guide__controls">
-                            <h3 id="labPageTitle"></h3>
-                            <button type="button" id="labEnlarge" aria-pressed="false" hidden>Enlarge</button>
-                            <button type="button" id="labHidePage">Close page</button>
-                        </div>
-                        <p class="book-guide__help" role="status" id="labPageState"></p>
-                        <div class="book-page__image" id="labImage" tabindex="0" role="region" aria-labelledby="labPageTitle" hidden></div>
-                    </section>
-                    <div id="labReader">
-                        <div class="doc-lab__nav">
-                            <button id="labPrev" type="button" aria-label="Previous block">
-                                <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                                <span>Previous</span>
-                            </button>
-                            <label for="labIndex">Block <input id="labIndex" type="number" min="1" inputmode="numeric"> <span id="labOf"></span></label>
-                            <button id="labNext" type="button" aria-label="Next block">
-                                <span>Next</span>
-                                <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                            </button>
-                            <button id="labMatch" type="button" hidden>Next match</button>
-                            <button id="labFlag" type="button" hidden>Next issue</button>
-                            <button id="labLimited" type="button" hidden>Next limited note</button>
-                            <button id="labUnmarked" type="button" hidden>Next unmarked</button>
-                            <button id="labSeePage" type="button" aria-controls="labPreview" hidden>View PDF page</button>
-                        </div>
-                        <p id="labPosition" class="sr-only" role="status" aria-atomic="true"></p>
-                        <p id="labPageWarning" class="doc-lab__warning" hidden></p>
-                        <article id="labRecord" class="doc-lab__record" aria-label="Selected block"></article>
-                        <div class="doc-lab__task book-check" id="labCheck" hidden>
-                            <label for="labGrade">Your check for this block</label>
-                            <select id="labGrade" aria-describedby="labGradeHint"></select>
-                            <p id="labGradeHint" class="doc-lab__hint">Compare with the PDF. Mark the most serious issue first. Your marks label the downloads without changing the notes. New run or reload clears them.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="doc-lab__foot">
-                <button type="button" id="labReset" hidden>New run</button>
-                <button type="button" id="labExport" hidden>Download text</button>
-                <button type="button" id="labPause" hidden>Pause</button>
-                <button type="button" id="labStart" class="doc-lab__primary" disabled>Review sources</button>
-            </div>
-        </dialog>
-    </template>
 
     <script>
         /* ============================================================
@@ -4840,7 +4708,7 @@
         }
         async function refreshLiveModels(opts) {
             opts = opts || {};
-            if (MODELS_LOADING || document.getElementById('documentLab')?.open) return MODELS;
+            if (MODELS_LOADING) return MODELS;
             MODELS_LOADING = true;
             try { if (typeof updateModelStatusUI === 'function') updateModelStatusUI('loading'); } catch(e) {}
             try {
@@ -4939,9 +4807,6 @@
             var CONC = 3;
             async function worker() {
                 while (queue.length) {
-                    const lab = document.getElementById('documentLab');
-                    if (lab?.open) await new Promise(resolve => lab.addEventListener('close', resolve, { once: true }));
-                    if (!queue.length) return;
                     var id = queue.shift();
                     var ep = await checkModelEndpoints(id);
                     if (ep === 'dead' && id !== activeId) { dead[id] = true; }
@@ -10581,21 +10446,23 @@ Respond in the same language as the user’s query unless asked otherwise.`;
                 if (typeof refreshLiveModels === 'function') refreshLiveModels({});
             });
             try{ refreshSettingsVals(); }catch(e){}
-            // No provider traffic for a lab-only visit. Begin background discovery
-            // on the standard Extract path instead of on page load. Settings can
-            // still request the catalog directly, as before.
-            if (eb) eb.addEventListener('click', function () {
-                const refresh = () => refreshLiveModels({ silent: true, background: true });
-                const sync = () => {
-                    const lab = document.getElementById('documentLab');
-                    if (lab?.open) return lab.addEventListener('close', sync, { once: true });
-                    if (!MODELS_UPDATED_AT || Date.now() - MODELS_UPDATED_AT > MODELS_CACHE_TTL) refresh();
-                    else verifyLiveModels(MODELS.slice(), LIVE_MODELS_META);
-                };
-                if (window.requestIdleCallback) window.requestIdleCallback(sync, { timeout: 12000 });
-                else setTimeout(sync, 5000);
-                setInterval(refresh, MODELS_CACHE_TTL);
-            }, { once: true });
+            try {
+                var cacheStale = !MODELS_UPDATED_AT || (Date.now() - MODELS_UPDATED_AT > MODELS_CACHE_TTL);
+                if (typeof refreshLiveModels === 'function') {
+                    var scheduleModelSync = function (fn) {
+                        var run = function () {
+                            var idle = window.requestIdleCallback;
+                            if (idle) idle(fn, { timeout: 12000 });
+                            else setTimeout(fn, 5000);
+                        };
+                        if (document.readyState === 'complete') setTimeout(run, 4000);
+                        else window.addEventListener('load', function () { setTimeout(run, 4000); });
+                    };
+                    if (cacheStale) scheduleModelSync(function () { refreshLiveModels({ silent: true, background: true }); });
+                    else scheduleModelSync(function () { try { if (typeof verifyLiveModels === 'function' && MODELS && MODELS.length) verifyLiveModels(MODELS.slice(), LIVE_MODELS_META); } catch (e) {} });
+                    setInterval(function () { refreshLiveModels({ silent: true, background: true }); }, MODELS_CACHE_TTL);
+                }
+            } catch(e) {}
         })();
 
         // === SMART FLOATING AI ASSISTANT (text selection) ===
