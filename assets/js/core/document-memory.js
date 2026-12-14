@@ -1,44 +1,23 @@
 import { DefinitionIndex, definitionSources } from './document-definitions.js';
-import { literalOffsets, marginReadings, statementSpans, words } from './document-passages.js';
+import { literalOffsets, marginReadings, words } from './document-passages.js';
 
 // The source is immutable. In particular a later erratum changes the reading
 // used by the writer, never the text a reader can inspect at the cited address.
 const pageId = (file, page) => `D${file}:P${page}`;
 
-// Very short rows can exceed the recovery budget long before the byte
-// ceiling. Allow at most six full groups of twelve, leaving room for a
-// retry of each. A self-check instead starts with one statement at a time.
-const STATEMENTS_PER_BLOCK = 72;
-export function* splitSource(text, limit, perStatement = false) {
-    if (!Number.isSafeInteger(limit) || limit < 4) throw new RangeError('Invalid source budget');
-    const width = perStatement ? 1 : STATEMENTS_PER_BLOCK;
-    // Keep the boundary until we actually see the next statement. This
-    // preserves separators, trailing space and exact offsets on repeated rows
-    // without keeping a second list of all statements on a very long page.
-    let start = 0, boundary = 0, used = 0;
-    for (const { end } of statementSpans(text)) {
-        if (used === width) {
-            yield* byteSlices(text, limit, start, boundary);
-            start = boundary;
-            used = 0;
-        }
-        boundary = end;
-        used++;
-    }
-    yield* byteSlices(text, limit, start, text.length);
-}
-
 // Bound even a single uninterrupted line. Prefer a paragraph/line boundary,
 // preserve separators and never split a surrogate pair. Byte counts here are
 // just for partitioning: inference additionally measures the actual prompt.
-function* byteSlices(text, limit, start, stop) {
-    while (start < stop) {
+export function* splitSource(text, limit) {
+    if (!Number.isSafeInteger(limit) || limit < 4) throw new RangeError('Invalid source budget');
+    let start = 0;
+    while (start < text.length) {
         let end = start;
         let bytes = 0;
         let sentence = 0;
         let line = 0;
         let word = 0;
-        while (end < stop) {
+        while (end < text.length) {
             const cp = text.codePointAt(end);
             bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
             if (bytes > limit) break;
@@ -49,7 +28,7 @@ function* byteSlices(text, limit, start, stop) {
                 if (cp === 32) word = end;
             }
         }
-        if (end < stop) end = sentence || line || word || end;
+        if (end < text.length) end = sentence || line || word || end;
         yield { offset: start, text: text.slice(start, end) };
         start = end;
     }
@@ -60,9 +39,8 @@ export class SourceMemory {
     blocks = new Map();
     gaps = [];
 
-    constructor(blockBytes = 2800, { perStatement = false } = {}) {
+    constructor(blockBytes = 2800) {
         this.blockBytes = blockBytes;
-        this.perStatement = perStatement;
     }
 
     addPage({ file, page, name, text = '', error = '' }) {
@@ -74,7 +52,7 @@ export class SourceMemory {
         const problem = error || (text.trim() ? '' : 'No selectable text. Check this page for images or scans.');
         if (problem) this.gaps.push(Object.freeze({ file, page, name, problem }));
         if (text.trim()) {
-            for (const part of splitSource(text, this.blockBytes, this.perStatement)) {
+            for (const part of splitSource(text, this.blockBytes)) {
                 const id = `${key}:B${ids.length + 1}`;
                 ids.push(id);
                 this.blocks.set(id, Object.freeze({ ...part, id, file, name, page, index: ids.length - 1 }));

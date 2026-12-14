@@ -4,7 +4,7 @@
 >
 > **Project phase:** Local long-document research prototype
 >
-> **Application code changed in this update:** Yes — fidelity, detailed recovery, self-checks and token measurement in the Long document lab (see §7)
+> **Application code changed in this update:** Yes — source-bound semantic retention in the experimental Long document lab (see §7)
 >
 > **Related documents:** [AGENTS.md](AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -190,15 +190,14 @@ Next work:
 
 - **Availability / speed:** only a compatible *already installed* browser `LanguageModel` can write AI notes. Browser availability and throughput are not established on real student devices. Source review is useful without AI but is not AI generation. There is no shipped GGUF runtime.
 - **Completeness:** this is English text-layer processing, not OCR. Missing content inside an apparently readable page, reading order, tables, diagrams and math layout may escape detection. The source, records and export consume device RAM. Stop while opening a PDF restarts extraction; a pause after inventory preserves completed blocks in this tab only.
-- **Quality:** a re-read by the same model is not independent verification. In a deliberate perturbation check it called even altered data identical. Only use its transcription verdict as an additional veto *after* local equality checks. Normal English paraphrases still rely on heuristics and model judgement. A false claim can pass or a good paraphrase can be withheld. Long tasks, malformed replies and uncertain corrections can leave unresolved blocks. Inspect the originals in the full report.
+- **Quality:** the original scripted material substitution is now caught, but these are checks, not proof. The same model reviews its own output. It may omit facts or approve unsupported claims. Conservative checks can flag a valid paraphrase or withhold a whole draft over one problem. Long tasks, malformed responses and uncertain corrections can still leave unresolved blocks. Use the originals in the full report for review.
 - **Relevance:** the margin detector can miss irregular running headers or mistake a repeated title for a header. The optional topic filter matches a literal phrase within a sentence, not synonyms, implied references, crossings between blocks or meaning. Ordinary free-form tasks still depend on the model.
-- **Retention:** the lab can connect some explicit English definitions to later named examples. It does not understand arbitrary synonyms, unlabelled exceptions, general pronouns, chains of inferences or changes of sense. The detailed retry can be a transcription rather than an explanation. Limited notes may omit coded sequences or cover only measurements and one condition. Narrow synthetic keys do not substitute for independent classroom marking.
-- **Scale:** measured primary and released tokens are sums across local passes. They do not imply a larger context, one-shot generation, originality, diversity or accuracy. Short structured self-checks are much easier than synthesizing long prose. Memory still grows with the document; the experiments do not establish viable latency on student hardware.
+- **Retention:** the lab can connect some explicit English definitions to later named examples. It does not understand arbitrary synonyms, unlabelled exceptions, general pronouns, chains of inferences or changes of sense. Ambiguity or a strict wording check can withhold useful work. Dense measurement notes can retain individual results but miss surrounding explanations or trace data. The synthetic notebook is not a student PDF or an independent classroom evaluation.
 - **Separate legacy issue:** in a controlled PDF fixture, the standard Extract path attempted a same-origin image load for text resembling an image tag. The lab rendered the same input as plain text without a request. Review the existing extraction renderer separately; no change to its sanitization in this experiment.
 
 ## 5. Next steps
 
-1. **Independent evaluation:** keep the lab opt-in. Test an unseen student PDF, the student's actual task and an installed browser model on target hardware. Grade incorrect, missing and withheld statements separately. Measure original explanations apart from exact transcriptions and repetitive question forms. Do not broaden the rollout on synthetic scores alone.
+1. **Semantic retention study:** see §7 for the comparison on identical annotated material and local weights. Keep this opt-in. The next useful evaluation is an unseen student PDF and the student's actual task, scoring missing, wrong and withheld statements separately. Do not broaden the rollout on the synthetic results alone.
 2. Keep the existing cloud workflow available. Wait for separate approval before starting `NoteTaker` or its storage integration.
 3. In parallel only if requested, prepare the `AIChatInterface` extraction plan and provider-client boundary.
 4. Add focused tests before changing storage or transport behavior.
@@ -223,59 +222,6 @@ The next phase is complete when:
 - [ ] Manual keyboard, mobile, storage-failure, and network-failure checks pass.
 
 ## 7. Change log
-
-### 2026-12-12 — Long document lab: fidelity and measured output
-
-**Changes**
-
-- Added **Detailed notes** (default), **Concise notes** and **Self-check questions** to on-device processing. The same final release rule controls the reader, token totals and downloads. A flagged AI draft still has no study body. The user can visit limited results separately, open answers and coded rows, and see how much released text uses source wording.
-- Added statement coverage checks and stricter grounding for names, links between subjects and properties, direction, uncertainty, conditions, citations and numeric assignments. A quote and a clean model review cannot override local rejections. Duplicate or unexpected response keys cannot hide an objection. Corrected the handling of PDF column spaces and repeated table headers. Check duplicate measurements, unit case (even inside earlier meanings), decimal precision, fractions, compound units, exponents, ratios, delimited table cells and unlabelled row order. Bound short lists by statement count as well as bytes.
-- When ordinary writing fails, detailed recovery asks the writer for smaller, exact groups with literal evidence. No failed group is filled in by the app. For long runs of single-letter observations, check every returned letter in order and put each verified run beside the corresponding statement. Reject an incomplete run rather than publishing a prefix. An omitted run or measurements-only result prevents a `complete` report. This can be slow, and the result is often source wording.
-- Self-checks use statement-level blocks. Both visible fields come from one writer response; the model reviews them together. Earlier definitions still take priority over a bare question. Count only released fields on the latest visit, not citations, prompts, checks, discarded drafts or an older reading after a correction.
-
-**Evaluation method**
-
-- [Architecture §5.5](ARCHITECTURE.md#55-long-document-lab-experimental) documents commands and limits. The optional CPU tests use external weights and `node-llama-cpp` 3.22.4; there is no new shipped dependency, API, storage or download. They compare writer and reviewer strings to the actual bodies released by `DocumentJob`. The keys are deliberately strict, but these synthetic documents informed development and are not held-out evaluations.
-- Qwen3 0.6B Q4_K_M, SHA-256 `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`, 8,192-token window, two threads, greedy constrained JSON, at most 256 writer / 96 reviewer tokens (192 writer for the small smoke check). The initial detailed pass already released 20/20 notebook blocks and 10/10 sensor blocks with all annotated measurements, but omitted long letter sequences on eight pages in each. This was **limited** coverage. An initial attempt to copy long unbroken sequences repeated letters and was rejected. Short groups helped; failed attempts never count as study text.
-- **Dense numeric table:** the first writer invented a description and citations. The replacement kept every cell, but an invalid free-text review withheld it. With the explicit transcription comparison contract, the 24-row test released **48/48** measurements with labels, order, repeated values, precision and units. 509 primary → 509 released tokens, all source wording; 9 passes, peak 1,075 measured tokens, 83 s initially and 90 s on the fresh rerun. Do not interpret this as proof of model judgement: the same model also returned `identical` on deliberately altered pairs in isolation. The verifier compares the entire assembly *before* invoking it. Neither a differing verdict nor an invalid response is converted to an approval.
-
-**Detailed coverage**
-
-- The first grouped run still failed on two notebook pages and five sensor pages. Retrying with different spacing or a format example fixed these cases without allowing a wrong letter. To test the change, a temporary CPU harness reused the first recorded response for each identical `(block ID, phase, format, SHA-256(prompt))` in those runs and decoded every missing prompt with the same weights. The notebook used 124 recorded responses + 10 fresh decodes; the log used 88 + 45. These were **checkpointed** trials, not new end-to-end timings. The standard test commands do not use this harness.
-
-| Detailed test | Released blocks | Labelled results | Restrictions | Exact ordered observations | Passes · peak tokens |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| Notebook | 20/20 | 16/16 | 8/8 damp-filter rules | 32/32 rows · 8,192 letters | 134 · 1,495 |
-| Sensor log | 10/10 | 24/24 | 8/8 moving-balance rules | 24/24 rows · 8,640 letters | 133 · 1,464 |
-
-- **Fresh reruns on the revised code:** no cached answers. The two-block correction passed in 23 s, the table in 90 s, the 20-page notebook in 818 s and the sensor log in 973 s. All four reproduced the same ordered study texts as the earlier checks. Notebook digest `866dc78d91bc82e216b9f0a3c5a921d9b1042da9af2d2ae0d413b6480bf7c640`; sensor digest `4a4bf923f186f2ff9cdd510f707e3148583595227a2f4a4dfb59b5a0d3f37a07`.
-- **Notebook:** previously 11/20 released and 4/16 masses in the semantic retention trial below. The new run kept 4/4 definitions, 7/7 explanations (five explicit consequences), 6/6 attached exceptions, 3/3 updates from 12 to 18 minutes, and the unrelated control. Zero scored wrong bindings, stale readings or control leaks. Of 5,389 released tokens summed by block, **5,241** were source restatements. The other six blocks explain earlier meanings. **Sensor log:** previously 6/24 labelled results in the released notes; now all 24 with their proper sample. All 5,352 released tokens used source wording. Both scored `complete: true`, with zero limited or flagged blocks. Copying observations accurately is useful for revision, but it is not original prose.
-- **Browser integration:** Chromium 141 with generated PDFs, the real pdf.js reader and a test `LanguageModel` adapter. For the notebook, sensor log, table and two-block correction, matched every serialized prompt to its recorded CPU answer and used the original model tokenizer. All 283 passes matched and all 33 downloaded bodies agreed with the checked releases. This is an integration replay, **not** an installed browser AI benchmark.
-
-**100K-token input and output — passed on structured self-checks**
-
-- A full CPU inference run used SmolLM2-135M-Instruct Q4_1 (SHA-256 `b179c9523d0e6a0f98a330c7562b682750a6f8c8c15e5bc70ea373728110db53`). One resident model, two threads, serial calls on separate 4,096-token writer and reviewer sequences, greedy decoding, 112 / 64 output caps. `tests/scale-study.mjs` supplies 128 synthetic pages, 32 stations × 68 years × two measurements. `tests/long-gguf.mjs` includes three fixed demonstrations in the task; the grammar specifies **only** JSON shape. No answers were inserted by the app.
-
-| Measurement | Observed |
-| :--- | ---: |
-| Source, tokenized as a document including line breaks | 106,623 tokens |
-| Primary text sent to the writer, summed once per passage without separators | **102,272 tokens** |
-| Distinct observations visited / checked / released | 4,352 / 4,352 / 4,352 |
-| Actual writer decodes including JSON, citations and rejected attempts | 181,561 tokens |
-| Study bodies tokenized together including separators | 133,570 tokens |
-| **Scored generated fields only**, no separators, prompts, citations, reviews or rejected drafts | **124,867 tokens** |
-| Wrong pairs on the independent key / copied fields / repeated questions or answers | 0 / 0 / 0 |
-| Writer + reviewer passes · peak measured prompt + reply | 8,710 · 444 tokens |
-
-- First drafts were **not** perfect. The reviewer returned no objections when the writer substituted a year for a rainfall amount (`D1:P81:B19`), omitted a station from the answer (`D1:P81:B27`) and wrote 198 mm instead of 184 mm (`D1:P98:B17`). The local checks rejected all three. Their replacement pairs matched the key. Only the final released fields count. There were 4,355 writes and 4,355 reviews. The CPU process reported 9,892 seconds including pauses for other experiments, peak 540,576 KiB. Not a browser speed or RAM estimate.
-- The real run started before the final checks and stricter scoring assertions were added. Rechecked the captured returns in order on the revised code, requiring a match on ID, phase, format and SHA-256 of the prompt for **8,710/8,710** calls. Verified 4,352 distinct questions and 4,352 distinct answers, exact current writer and reviewer provenance, `complete: true`, and the study export. Separately loaded the same 128 pages as a generated PDF in Chromium 141. A test adapter used the actual tokenizer and required every prompt hash and schema to match the CPU run. All 4,352 downloaded pairs passed the key in order. Both audits gave SHA-256 `6a135201c401937c8f18b0a1edf527949068618bead3d806f27e1acbe43d29a2` over ordered ID, passage and study body triples. These checks are replays, not two more generation runs.
-- **Scope:** five phrasing patterns after replacing station names and numbers. This demonstrates cumulative model generation and faithful export on repetitive, structured observations. It does not demonstrate 100K tokens of varied explanatory prose, a 100K context, perfect factuality on unseen PDFs or an installed browser model's performance. The app still requires human review.
-
-**Regression checks**
-
-- `node --test tests/*.cjs` — **176/176**, including 41 new fidelity tests. Tested false claims with only source words, role reversals, review leakage, unit changes inside a definition, swapped labels, malformed/duplicate keys, grade and symbol boundaries, omission, recovery budgets, stop/resume and download isolation. Deliberately changed one cell at a time in the 24-row fixture. **All 48 corruptions** were withheld before a model could call them identical. Also recovered all 200 short labelled rows and 192 unlabelled readings in order with a scripted writer. These are regression checks, **not** model inference.
-- The previous scripted scheduling test still processed 122,904 source words and 107,544 draft words with 5,120 observations. It caught both planted errors, 1,038 passes with a peak of 3,668 **bytes**. Neither the word counts nor the byte budget are model tokens.
-- Separate layout and failure tests used generated PDFs and a simulated `LanguageModel` at 320×568, 360×640, 640×425 and 1280×850 (also 2× zoom), including reduced motion, lite mode and keyboard navigation. Checked pause/resume, a failing runtime, earlier definitions and corrections, limited and withheld drafts, answers, downloads, disclosure of source wording, literal HTML, released sessions and storage isolation. No page errors or external requests. A three-page pdf.js fixture retained the column gaps in all 24 data rows. These tests do not establish performance or model availability on student devices.
 
 ### 2026-12-12 — Long document lab: semantic retention across windows
 

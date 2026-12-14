@@ -49,23 +49,15 @@ The app is free to use. OpenRouter offers free models, but availability and rate
 From Upload or Notes, open **Long document lab**. Select **Try a sample → Review sources** to see how a later correction changes a worked example. With your own English text PDFs, choose:
 
 - **Source review** to read the PDF text in order, not a summary. The lab hides recognized page labels and repeated margins from the reading. Open **Original passage** to see any hidden text or the wording before a correction. No AI or key is needed.
-- **On-device AI notes** to use a compatible, already installed browser `LanguageModel`. Each PDF is handled separately. Choose a study format, then optionally tell the model how to explain each passage.
-
-| AI study format | What to expect |
-| :--- | :--- |
-| **Detailed notes** (default) | If a draft misses details, the model can try shorter groups of statements. **Source wording** marks text it reproduced rather than rephrased. Expand **Coded row** to inspect compacted observations. |
-| **Concise notes** | Fewer retries. **Condition and measurements only** means a passage was only partly covered. |
-| **Self-check questions** | Best for standalone facts. Try answering before opening **Show answer**. Examples that use earlier definitions stay as explained notes. Processing one statement at a time can take much longer. |
+- **On-device AI notes** to use a compatible, already installed browser `LanguageModel`. Each PDF is handled separately. Leave the instructions blank for general notes or tell the model how to explain each passage.
 
 With **On-device AI notes** and **Exact topic** blank, the lab can use a term explicitly defined earlier in the same PDF. For example, if a lesson says “A green tag means the sample needs 5 minutes of light unless sealed”, a later note about Sample A can explain what its green tag means for that sample. A supported correction to the definition also triggers a recheck of the dependent note. Use **Next linked note** and expand **Earlier definition** to compare with the source. This works with a limited set of English statements, not all references or implied rules.
 
 For either mode, enter a word or phrase such as `evaporation` in **Exact topic** to limit results to sentences naming it. Use **Next match** to move between results. Other passages still count for corrections and checks. This is a literal filter, not a search for synonyms or implied references. Leave the field blank for the whole document.
 
-Use **Next issue** for failed checks and **Next limited note** for partial coverage. AI drafts stay out of the study text until final checks finish. Flagged or unchecked drafts are withheld; the app does not fill in missing answers from the source. **Token counts** separates input from released text and identifies source matches. It does not measure originality or accuracy.
+Use **Next issue** to inspect a passage when checks fail. AI drafts stay out of the study text until the final check finishes. Flagged or unchecked drafts are withheld, not replaced with copied text. **Condition and measurements only** marks a partial result for a dense passage; check the original for other details. **Download notes** (AI) or **Download text** (source review) keeps the study material separate from the audit. Check **Include originals, evidence and checks** for the full report. If nothing can be shown, only the report is available.
 
-**Download notes** (AI) or **Download text** (source review) keeps study material separate from the audit. Check **Include originals, evidence and checks** for the full report. If nothing can be shown, only the report is available.
-
-The lab uses multiple local passes for one job, not unlimited single-pass inference. No document is sent to a provider. The checks can miss errors, so compare important claims against the PDF. Download before a new run or reload: results stay in this tab, not Saved Notes. See [architecture and limitations](ARCHITECTURE.md#55-long-document-lab-experimental) and [what the model tests measured](PROGRESS.md#7-change-log).
+The lab uses multiple local passes for one job, not unlimited single-pass inference. No document is sent to a provider. The checks can miss errors, so compare important claims against the PDF. Download before a new run or reload: results stay in this tab, not Saved Notes. See [architecture and limitations](ARCHITECTURE.md#55-long-document-lab-experimental).
 
 ## How it works
 

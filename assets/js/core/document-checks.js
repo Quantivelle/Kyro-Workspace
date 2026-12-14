@@ -1,22 +1,11 @@
-import { attachConditions, changedRelation, coverageProblem, groundingProblem, questionProblem, questionReading, questionVocabulary } from './document-grounding.js';
 import { checkDefinitions } from './document-definitions.js';
-import { codedRow, columnLine, literalOffsets, pageLabel, sentences, words } from './document-passages.js';
+import { literalOffsets, pageLabel, sentences, words } from './document-passages.js';
 
 // Mechanical signals are not a score for factual correctness. Show the source
 // alongside every flag: e.g. a correct unit conversion may still need review.
-// Keep the original precision, prefix case (mW ≠ MW), exponent and
-// denominator. Do not numerically round or evaluate expressions from a PDF.
-const magnitude = /(?:[−+-][ \t]*)?(?:(?:\d+(?:[.,]\d+)*|\.\d+)[¼-¾⅐-⅞↉]?|[¼-¾⅐-⅞↉])(?:e[−+-]?\d+|\s*[×x·*]\s*10(?:\^[−+-]?\d+|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/;
-const unit = /(?:kilomet(?:er|re)s?|met(?:er|re)s?|milligrams?|grams?|kilograms?|lit(?:er|re)s?|hours?|minutes?|seconds?|years?|min|sec|mol|ppm|ppb|rpm|mcg|lbs?|oz|mm[ \t]?hg|°[cf]|[fpnumcdkgtµμ]?(?:hz|pa|ohm|cal|cd|ev|mol|wh|ah|[wajvngmls])|[hkΩ])(?:[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\^[−+-]?\d+)?/;
-// Keep spaced products distinct from prefixes (m s ≠ ms). Limit the
-// number of factors and avoid swallowing a following English article.
-const separator = /(?:[ \t]*[/·⋅*][ \t]*|[ \t]+(?!a\b))/;
-const compound = `${unit.source}(?:${separator.source}${unit.source}){0,3}(?![\\p{L}\\p{N}])`;
-const quantity = new RegExp(`(?<![\\w.])${magnitude.source}(?:[ \\t]*(?:${compound}|[%‰°]))?`, 'giu');
-const normalize = value => value.replace(/mm[ \t]+Hg/g, 'mmHg').replace(/(\p{L})[ \t]+(?=\p{L})/gu, '$1·')
-    .replace(/\s+/g, '').replace(/−/g, '-').replace(/μ/g, 'µ').replace(/[⋅*]/g, '·')
-    .replace(/hours?$/i, 'h').replace(/seconds?$/i, 's').replace(/kilomet(?:er|re)s?$/i, 'km').replace(/met(?:er|re)s?$/i, 'm');
-const measuredValue = value => /(?:[\p{L}%‰°](?:[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\^[−+-]?\d+)?)$/u.test(value);
+const quantity = /(?<![\w.])[−+-]?\d+(?:[.,]\d+)*(?:\s*(?:km\/h|m\/s|km|kilomet(?:er|re)s?|met(?:er|re)s?|hours?|minutes?|seconds?|years?|kg|mg|cm|mm|ml|°[cf]|g|h|s|m)\b|\s*%)?/gi;
+const normalize = value => value.toLowerCase().replace(/\s+/g, '').replace(/−/g, '-')
+    .replace(/hours?$/, 'h').replace(/seconds?$/, 's').replace(/kilomet(?:er|re)s?$/, 'km').replace(/met(?:er|re)s?$/, 'm');
 const exception = /\b(?:except|unless|excluding|only (?:if|when)|not|never|cannot|without)\b/i;
 const negative = /\b(?:not|never|cannot|without|\w+n['’]t)\b/i;
 const withoutLabels = text => text.replace(/^[ \t]*\d{1,3}[.)][ \t]+(?=[A-Za-z])/gm, '')
@@ -56,7 +45,7 @@ export function observationSeries(text) {
     const rows = [];
     for (const { quote } of figures) {
         const match = /^(?:the\s+)?(?:sample|group|trial|case|batch|plot|specimen|plant|object|point)\s+([a-z0-9-]+)\b/i.exec(quote);
-        const values = quantities(quote).filter(measuredValue);
+        const values = quantities(quote).filter(value => /[a-z%]$/i.test(value));
         // Short IDs such as A or S can be articles, units or trace symbols.
         // A standalone observation needs a distinctive, unique name. Keep
         // the usual passage retry (including full labels) for other readings.
@@ -123,13 +112,12 @@ function claims(text) {
     // Parallel labelled results may be joined with a comma in the notes.
     const clause = /\s+(?:and|but|whereas)\s+|,\s+(?=(?:sample|group|case|trial|point|object)\s+\w+|\w+\s*[:=])/i;
     return sentences(text).flatMap(line => line.split(clause)).map(part => {
-        const wording = part.replace(quantity, ' ');
-        const terms = words(wording);
+        const terms = words(part.replace(quantity, ' '));
         // Preserve short identifiers that aren't meaningful in ordinary prose.
         for (const [, label] of part.matchAll(/\b(?:(?:sample|group|case|trial|point|object)\s+|(?=[a-z]\s*[:=]))([a-z])\b/gi)) {
             terms.add('#' + label.toLowerCase());
         }
-        return { text: part.trim(), wording, terms, numbers: quantities(part), negative: negative.test(part) };
+        return { text: part.trim(), terms, numbers: quantities(part), negative: negative.test(part) };
     }).filter(claim => claim.text);
 }
 
@@ -142,7 +130,7 @@ function overlap(a, b) {
 // Even perfect word overlap can hide a swap (e.g. what orbits what).
 // Restrict this check to near-identical wording, not general paraphrases.
 function changedWord(left, right) {
-    const tokenize = value => value.replace(quantity, normalize).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+    const tokenize = value => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
     const a = tokenize(left);
     const b = tokenize(right);
     if (a.length !== b.length) return false;
@@ -164,124 +152,21 @@ function changedWord(left, right) {
     return before.size && after.size && !overlap(before, after);
 }
 
-// Sets of numbers alone cannot detect a duplicated observation taking the
-// place of a missing one. Consume each row once, preserving column order
-// and short labels even if they would be stop words or unit abbreviations.
-function rowLabel(text) {
-    const line = withoutLabels(text).trim();
-    const named = /^(?:The )?(?:[Ss]ample|[Tt]rial|[Bb]atch|[Gg]roup|[Cc]ase|[Pp]oint|[Oo]bject|[Pp]lot|[Pp]lant|[Ss]pecimen)\s+([A-Z][\w-]*)\b/.exec(line);
-    const column = /^([a-zA-Z][\w-]*)\s*(?=[:|=,;\t])/.exec(line);
-    const id = /^([A-Z]\d*|[A-Za-z]+\d+[\w-]*)\s+(?=[+−-]?\d)/.exec(line);
-    return named?.[1] || column?.[1] || id?.[1] || '';
-}
-
-function changedRows(source, draft, speed) {
-    const rows = source.filter(row => row.numbers.length);
-    if (!rows.length) return false;
-    // With no row name the position *is* the label. Matching a bag of
-    // values would let a model sort observations into a different order.
-    const unlabelled = list => list.filter(row => row.numbers.length && !row.terms.size && !rowLabel(row.text))
-        .map(row => row.numbers.join('|')).join('\n');
-    if (rows.length > 1 && unlabelled(rows) !== unlabelled(draft)) return true;
-    const derived = speed && !source.some(row => row.numbers.some(value => value.endsWith(speed.units)));
-    if (derived) {
-        // A correct quotient must still be stated as speed, not distance,
-        // a negation, a conditional claim or several different conclusions.
-        const added = draft.filter(row => row.numbers.some(value => value.endsWith(speed.units)));
-        if (added.length > 1) return true;
-        if (added.length) {
-            const statement = added[0].text.replace(quantity, '#');
-            if (!/^(?:the )?(?:average )?speed(?:\s+is|\s*[:=])?\s*#[.;]?$/i.test(statement)) return true;
-        }
-    }
-    const candidates = new Map();
-    for (const row of draft) {
-        const numbers = row.numbers.filter(value => !(derived && value.endsWith(speed.units)));
-        if (!numbers.length) continue;
-        const key = numbers.join('|');
-        if (!candidates.has(key)) candidates.set(key, []);
-        candidates.get(key).push(row);
-    }
-    for (const { text, numbers } of rows) {
-        const key = numbers.join('|');
-        const group = candidates.get(key);
-        if (!group) return true;
-        const name = rowLabel(text);
-        const index = group.findIndex(({ text: line }) => {
-            if (!name) return true;
-            const label = rowLabel(line);
-            if (label) return label === name;
-            return name.length > 1 && !literalOffsets(line, name).next().done;
-        });
-        if (index < 0) return true;
-        group.splice(index, 1);
-        if (!group.length) candidates.delete(key);
-    }
-    return candidates.size > 0;
-}
-
-// Never guess how flattened columns correspond to prose. If the PDF text
-// layer did preserve delimiters, require the cells, headers and order too.
-function changedTable(text, notes) {
-    const table = value => value.split(/\r?\n/).filter(columnLine)
-        .map(line => line.trim().split(/\||\t| {2,}/).map(cell => cell.trim()).join('|'));
-    const rows = table(text);
-    if (!rows.some(row => quantities(row).length)) return false;
-    const draft = table(notes);
-    return rows.length !== draft.length || rows.some((row, i) => row !== draft[i]);
-}
-
-// A set of figures misses the difference between 3:4, 3/4 and 3–4.
-// Keep special symbols, variables and numeric links with the same ordered
-// readings on their line. No code evaluation, rounding or unit inference.
-function notation(text) {
-    const keys = [];
-    for (const line of sentences(withoutLabels(text))) {
-        const masked = line.replace(quantity, '#');
-        // Keep each mark at its numeric position: ±10 and 10 ± are not
-        // interchangeable. Colon and slash in ordinary prose are not ratios.
-        const parts = masked.match(/#|(?<=#)[ \t]*[:/÷–—−+×x*·-](?=[ \t]*#)|\p{Sc}|[≥≤<>≠±≈⇌↔→←]|(?<![\p{L}\p{M}\p{N}])[b-zα-ω]\p{N}*(?![\p{L}\p{M}\p{N}])|[+−×÷*^]/gu);
-        if (!parts?.some(part => part !== '#')) continue;
-        const marks = parts.join('|').replace(/\s/g, '').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
-        keys.push(`${marks}:${quantities(line).join('|')}`);
-    }
-    return keys.sort().join('\n');
-}
-
 // A real quote somewhere in a block doesn't validate every sentence. Compare
 // each claim to individual statements, not just the block's bag of numbers.
 // These are reasons to recheck a draft, not proof of semantic equivalence.
-function checkClaims(text, notes, speed, flags, question) {
-    if (text === notes) return;
+function checkClaims(text, notes, speed, flags) {
+    if (text.trim() === notes.trim()) return;
     const source = claims(text);
-    const draft = claims(attachConditions(notes));
-    const exact = new Set(source.map(row => row.text));
     const issues = new Set();
-    if (!question) {
-        const extra = groundingProblem(text.replace(quantity, ' '), notes.replace(quantity, ' '), speed);
-        if (extra) issues.add(extra);
-        if (changedRows(source, draft, speed)) issues.add('Check repeated readings, order and units. Keep each figure with its original labels.');
-        if (changedTable(text, notes)) issues.add('Preserve the original table headings and cells with their rows.');
-    }
-    for (const claim of draft) {
-        // A literal substring is not a complete claim: "freeze the sample"
-        // also occurs in "Never freeze the sample".
-        if (exact.has(claim.text)) continue;
-        if (!claim.terms.size) {
-            if (!claim.numbers.length && /\p{L}/u.test(claim.text) && !claim.text.includes('=')) {
-                issues.add('Check an unsupported or incomplete extra statement.');
-            }
-            continue;
-        }
+    for (const claim of claims(notes)) {
+        if (!claim.terms.size || !literalOffsets(text, claim.text).next().done) continue;
         const calculated = speed && statedSpeeds(claim.text, speed.units).some(value => Math.abs(value - speed.value) <= 0.005);
         if (calculated && [...claim.terms].every(word => ['speed', 'average', 'distance', 'time'].includes(word))) continue;
         let best = 0;
         let matches = [];
         for (const line of source) {
-            // A measured question can name a property implied by a unit
-            // (e.g. temperature for °C). Use only source-licensed forms.
-            const exactHits = overlap(claim.terms, line.terms);
-            const hits = question && exactHits < 2 ? Math.max(exactHits, overlap(claim.terms, questionVocabulary(line.text))) : exactHits;
+            const hits = overlap(claim.terms, line.terms);
             if (!hits || hits < best) continue;
             if (hits > best) matches = [];
             matches.push(line);
@@ -301,18 +186,12 @@ function checkClaims(text, notes, speed, flags, question) {
             const extra = words(claim.text.slice(base.length));
             return extra.size >= 2 && !source.some(other => overlap(extra, other.terms) >= 2);
         });
-        const inventedPair = !question && best === 1 && claim.terms.size === 2 &&
-            matches.every(line => groundingProblem(line.text, claim.text, speed));
         if (!best || (best === 1 && claim.terms.size >= 3) || unrelated || extended) {
             issues.add('A statement lacks support in this passage. Remove unrelated content.');
             continue;
         }
-        if (inventedPair) issues.add('A new statement connects unrelated parts of the passage.');
         if (matches.every(line => changedWord(line.text, claim.text))) {
             issues.add('A key word changed in an otherwise matching statement. Check names and properties.');
-        }
-        if (matches.every(line => changedRelation(line, claim, question))) {
-            issues.add('Check for changed roles, comparisons or conditions in a statement.');
         }
         if (best >= 2 && matches.every(line => line.negative !== claim.negative)) {
             issues.add('Check for a reversed positive or negative statement.');
@@ -349,7 +228,7 @@ function detachedCondition(source, notes) {
     return false;
 }
 
-export function compareNotes(text, notes, { question = false, cover = false } = {}) {
+export function compareNotes(text, notes) {
     const speed = speedCheck(text);
     const flags = checkCalculations(notes, speed);
     const numbers = new Set(quantities(notes));
@@ -360,24 +239,15 @@ export function compareNotes(text, notes, { question = false, cover = false } = 
     if (extra.length) flags.push(`Check figure(s) not in the passage: ${extra.slice(0, 6).join(', ')}.`);
     if (exception.test(text) && !exception.test(notes)) flags.push('Check for a missing exception or negative statement.');
     else if (detachedCondition(text, notes)) flags.push('Check which subject each exception or condition belongs to.');
-    if (text.includes('=') || notes.includes('=')) {
+    if (text.includes('=')) {
         // Check short literal formulas even when all their numbers survived.
         const math = value => value.replace(/\s/g, '').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
-        const formulas = value => sentences(value).filter(line => line.includes('='))
-            .map(line => math(line.trim().replace(/[.;]$/, '')));
-        const original = formulas(text);
-        const draft = formulas(notes).filter(line => !(speed && /^(?:average)?speed=\d+(?:\.\d+)?(?:km\/h|m\/s)$/i.test(line) &&
-            line.endsWith(speed.units) && !original.includes(line)));
-        if (original.sort().join('\n') !== draft.sort().join('\n')) flags.push('Check for a missing, added or changed equation.');
+        const formulas = sentences(text).map(line => line.trim().replace(/\.$/, ''))
+            .filter(line => /^[a-zA-Z]\s*=\s*[a-zA-Z0-9+*/×÷·−().²³^ -]+$/.test(line));
+        const draft = math(notes);
+        if (!draft.includes('=') || formulas.some(line => !draft.includes(math(line)))) flags.push('Check for a missing or changed equation.');
     }
-    if (notes !== text && notation(text) !== notation(notes)) {
-        flags.push('Check the original symbols, ratios, ranges and variables.');
-    }
-    checkClaims(text, notes, speed, flags, question);
-    if (cover) {
-        const problem = coverageProblem(text.replace(quantity, ' 0 '), notes.replace(quantity, ' 0 '), speed);
-        if (problem) flags.push(problem);
-    }
+    checkClaims(text, notes, speed, flags);
     return flags;
 }
 
@@ -386,14 +256,14 @@ export function compareNotes(text, notes, { question = false, cover = false } = 
 function* assertions(text, definitions) {
     if (definitions) yield* definitions;
     for (const line of sentences(text)) {
-        const claim = line.trim().replace(/\s+/g, ' ').replace(/[.]$/, '');
+        const claim = line.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.]$/, '');
         if (claim.length > 180) continue;
-        const match = /^([a-z][a-z0-9 '()-]+?)\s*(\bis\b|\bare\b|\bwas\b|\bweighs\b|\bequals\b|=|:)\s*(.+)$/i.exec(claim);
+        const match = /^([a-z][a-z0-9 '()-]+?)\s*(\bis\b|\bare\b|\bwas\b|\bweighs\b|\bequals\b|=|:)\s*(.+)$/.exec(claim);
         if (!match) continue;
-        const key = (match[1].trim() + ' ' + match[2]).toLowerCase();
+        const key = match[1].trim() + ' ' + match[2];
         const value = match[3];
         if (value.match(quantity)?.[0] === value) yield [key, normalize(value)];
-        else yield [key + ' ' + value.toLowerCase().replace(/^not /, ''), /^not /i.test(value) ? 'negative' : 'positive'];
+        else yield [key + ' ' + value.replace(/^not /, ''), value.startsWith('not ') ? 'negative' : 'positive'];
     }
 }
 
@@ -427,12 +297,7 @@ const object = properties => ({ type: 'object', properties, required: Object.key
 const fact = object({ topic: string, quote: string });
 const nonempty = { type: 'string', minLength: 1 };
 const citation = { type: 'array', items: object({ topic: nonempty, quote: nonempty }), minItems: 1, maxItems: 1 };
-export const POINTS_PER_REPLY = 12;
 export const responseSchemas = {
-    sequence: object({ notes: nonempty }),
-    comparison: object({ verdict: { enum: ['different', 'uncertain', 'identical'] } }),
-    points: object({ notes: { type: 'array', items: nonempty, minItems: 1, maxItems: POINTS_PER_REPLY }, quote: nonempty }),
-    question: object({ question: nonempty, answer: nonempty, quote: nonempty }),
     write: object({ notes: string, facts: { type: 'array', items: fact, minItems: 1, maxItems: 5 } }),
     retry: object({ notes: nonempty, facts: citation }),
     observations: object({ notes: object({ condition: nonempty,
@@ -440,42 +305,22 @@ export const responseSchemas = {
     check: object({ issues: { type: 'array', items: string, maxItems: 4 } })
 };
 
-function hasFields(value, { required }) {
-    return value && typeof value === 'object' && !Array.isArray(value) &&
-        Object.keys(value).length === required.length && required.every(key => Object.hasOwn(value, key));
-}
-
-// JSON.parse normally discards earlier duplicate keys. A second "issues"
-// or "verdict" must never overwrite an objection. Count field separators
-// outside strings in already-valid JSON, including nested citation objects.
-function fieldCount(json) {
-    let count = 0;
-    for (const [token] of json.matchAll(/"(?:[^"\\]|\\.)*"|:/g)) if (token === ':') count++;
-    return count;
-}
-
-function parseObject(raw, format) {
-    const json = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-    const value = JSON.parse(json);
-    // Some installed models ignore JSON constraints. Enforce the expected
-    // fields even when a reply also contains a plausible, valid subset.
-    if (!hasFields(value, responseSchemas[format]) || fieldCount(json) !== fieldCount(JSON.stringify(value))) {
-        throw new Error('Unexpected model response fields');
-    }
+function parseObject(raw) {
+    const value = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected an object');
     return value;
 }
 
 function exactQuote(source, quote) {
     const formula = quote.includes('=') && /\p{L}/u.test(quote);
-    if (!quote || (!formula && !codedRow(quote) && !words(quote).size && !quantities(quote).length && quote !== source.trim())) return false;
+    if (!quote || (!formula && !words(quote).size && !quantities(quote).length && quote !== source.trim())) return false;
     return !literalOffsets(source, quote).next().done;
 }
 
 // Every line is generated, including the condition. Never fill gaps with a
 // ledger entry or use a citation as a replacement for a missing statement.
 function readObservations(value, target, flags) {
-    if (!hasFields(value, responseSchemas.observations.properties.notes)) throw new Error('Invalid observation fields');
-    const { condition, observations } = value;
+    const { condition, observations } = value || {};
     const expected = observationSeries(target);
     if (!expected || typeof condition !== 'string' || !condition.trim() || !Array.isArray(observations) ||
         !observations.length || observations.length > 8 || observations.some(s => typeof s !== 'string' || !s.trim())) {
@@ -492,48 +337,6 @@ function readObservations(value, target, flags) {
     });
     if (!matched || assigned.size !== expected.rows.length) flags.push('Keep each measurement with its original label and unit, once.');
     return [condition, ...observations].join('\n');
-}
-
-// Retain the actual model string, never the expected codes. These rows
-// are *transcriptions*, not new writing or a summary of the observations.
-export function readSequence(raw, expected) {
-    const { notes } = parseObject(raw, 'sequence');
-    if (typeof notes !== 'string') return null;
-    // A model can serialize the one requested sequence as a JSON list
-    // inside its string. Accept just that complete, single-element form;
-    // no substring extraction, trailing prose or merging multiple entries.
-    const items = notes.trimStart().startsWith('[') ? JSON.parse(notes) : [notes];
-    if (!Array.isArray(items) || items.length !== 1 || typeof items[0] !== 'string') return null;
-    const letters = items[0].replace(/ /g, '');
-    return letters === expected ? letters : null;
-}
-
-// A recovery response has an intentionally stricter contract than an
-// ordinary paraphrase. Neither the supplied sentences nor the citation
-// are ever used to fill in the model's list. No partial JSON recovery.
-export function readPoints(raw, group, source) {
-    const { notes, quote } = parseObject(raw, 'points');
-    if (!Array.isArray(notes) || !notes.length || notes.length > POINTS_PER_REPLY ||
-        notes.some(item => typeof item !== 'string' || !item.trim()) ||
-        typeof quote !== 'string' || !group.includes(quote.trim()) || !exactQuote(source, quote.trim())) return null;
-    const body = notes.map(line => line.trim()).join('\n');
-    if (!/[\p{L}\p{N}]/u.test(body) || !sameWording(body, group.join(' ')) || changedTable(group.join('\n'), body)) return null;
-    return { notes: body, fact: { topic: 'Evidence', quote: quote.trim(), origin: 'citation' } };
-}
-
-export function sameWording(a, b) {
-    const compact = text => text.trim().replace(/\s+/g, ' ');
-    return compact(a) === compact(b);
-}
-
-// Both visible fields must come from one writer response. The citation
-// stays separate, even when the answer is missing or uncheckable.
-function readQuestion({ question, answer, quote }) {
-    if (typeof question !== 'string' || !/^[^?\r\n]+\?$/u.test(question.trim()) ||
-        typeof answer !== 'string' || !/[\p{L}\p{N}]/u.test(answer) || /[?\r\n]/.test(answer.trim())) {
-        throw new Error('Invalid self-check');
-    }
-    return { notes: question.trim() + '\n' + answer.trim(), facts: [{ topic: 'Evidence', quote }] };
 }
 
 // A critique is untrusted repair guidance, never evidence. A small writer
@@ -556,34 +359,21 @@ function echoesReview(notes, source, feedback) {
     return false;
 }
 
-export function readDraft(raw, source, { target = source, format = 'write', definitions = [], feedback = [], cover = false } = {}) {
-    const response = parseObject(raw, format);
-    const { notes: value, facts } = format === 'question' ? readQuestion(response) : response;
+export function readDraft(raw, source, { target = source, format = 'write', definitions = [], feedback = [] } = {}) {
+    const { notes: value, facts } = parseObject(raw);
     const flags = [];
     const notes = format === 'observations' ? readObservations(value, target, flags) : value;
-    const limit = format === 'question' ? 1 : responseSchemas[format].properties.facts.maxItems;
+    const limit = responseSchemas[format].properties.facts.maxItems;
     if (typeof notes !== 'string' || !/[\p{L}\p{N}]/u.test(notes) || !Array.isArray(facts) || facts.length > limit) {
         throw new Error('Missing notes or invalid evidence');
     }
     if (echoesReview(notes, target, feedback)) flags.push('The draft repeats review feedback. Check the original passage.');
-    let comparison = notes;
-    if (format === 'question') {
-        const ask = questionReading(target, response.question.trim());
-        comparison = ask + '\n' + response.answer.trim();
-        const measurements = quantities(target).filter(measuredValue);
-        const problem = questionProblem(target, ask, response.answer.trim(), measurements.length > 0);
-        if (problem) flags.push(problem);
-        const answers = quantities(response.answer).filter(measuredValue);
-        if (measurements.join('|') !== answers.join('|')) {
-            flags.push('Keep every measured amount and unit in the answer, in source order.');
-        }
-    }
     const evidence = [];
     // The writer still receives the entire passage. With an explicit focus,
     // don't force numbers from an unrelated paragraph back into the repair.
-    const projection = definitions.length ? checkDefinitions(notes, definitions) : { primary: comparison, flags: [] };
+    const projection = definitions.length ? checkDefinitions(notes, definitions) : { primary: notes, flags: [] };
     flags.push(...projection.flags);
-    if (target) flags.push(...compareNotes(target, projection.primary, { question: format === 'question', cover }));
+    if (target) flags.push(...compareNotes(target, projection.primary));
     else flags.push('The requested topic could not be located in this passage.');
     // A citation of an unrelated primary sentence cannot be supported solely
     // by wording or figures the writer brought in from a definition.
@@ -597,7 +387,7 @@ export function readDraft(raw, source, { target = source, format = 'write', defi
     }
     const figures = new Set(quantities(projection.primary));
     for (const fact of facts) {
-        if (!hasFields(fact, responseSchemas.write.properties.facts.items) || typeof fact.topic !== 'string' || !fact.topic.trim() || fact.topic.length > 96 ||
+        if (typeof fact?.topic !== 'string' || !fact.topic.trim() || fact.topic.length > 96 ||
             typeof fact.quote !== 'string' || !exactQuote(source, fact.quote.trim())) {
             flags.push('The model cited a passage that could not be matched to the source.');
             continue;
@@ -623,22 +413,12 @@ export function readDraft(raw, source, { target = source, format = 'write', defi
     return { notes: notes.trim(), facts: evidence, flags: [...new Set(flags)] };
 }
 
-// Only for full transcripts that already passed an exact, deterministic
-// comparison. Even a confident model judgement cannot establish equality.
-export function readComparison(raw) {
-    const { verdict } = parseObject(raw, 'comparison');
-    if (verdict === 'identical') return [];
-    if (verdict === 'different') return ['Model review: The transcription differs from the data.'];
-    if (verdict === 'uncertain') return ['Model review: The data transcription is uncertain.'];
-    throw new Error('Invalid comparison');
-}
-
 // An approval inside the error list is not a clean review. It also isn't
 // a correction to send to the writer as if it were source material.
 export class AmbiguousReview extends Error {}
 
 export function readReview(raw) {
-    const { issues } = parseObject(raw, 'check');
+    const { issues } = parseObject(raw);
     if (!Array.isArray(issues) || issues.length > 4 || issues.some(s => typeof s !== 'string' || !s.trim())) throw new Error('Invalid review');
     // Small models sometimes echo the instruction or a template instead
     // of reviewing. Do not display it as a factual error or feed it back.

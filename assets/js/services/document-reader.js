@@ -7,36 +7,24 @@ export function pageText(items) {
     let text = '';
     let previous;
     for (const item of items) {
-        if (typeof item.str !== 'string' || (!item.str && !item.hasEOL)) continue;
-        const columnGap = Math.max(18, (previous?.height || 0) * 2);
-        // pdf.js can express a change of baseline as an empty EOL item at
-        // the *next* line's coordinates. Don't insert the same break twice.
-        if (item.str && previous && !previous.hasEOL && !text.endsWith('\n')) {
+        if (typeof item.str !== 'string') continue;
+        if (previous && !previous.hasEOL && !text.endsWith('\n')) {
             const a = previous.transform;
             const b = item.transform;
             // A trailing space does not mean the next item is on the same
             // baseline. Merging a footer into a sentence changes its meaning.
             if (a && b && Math.abs(b[5] - a[5]) > Math.max(3, previous.height * 0.6)) text += '\n';
-            else if (a && b) {
-                const gap = b[4] - (a[4] + previous.width);
-                // Keep wide horizontal gaps distinguishable from word spaces.
-                // Never reorder cells or infer the contents of a missing cell.
-                if (gap > columnGap && previous.str.trim() && item.str.trim()) text += '\t';
-                else if (gap > 1 && !/\s$/.test(text) && !/^\s/.test(item.str)) text += ' ';
-            }
+            else if (a && b && b[4] - (a[4] + previous.width) > 1 && !/\s$/.test(text) && !/^\s/.test(item.str)) text += ' ';
         }
-        // A wide gap is also often represented as a zero-height synthetic
-        // space. Its width, not the distance to the next glyph, is the gap.
-        const spacer = item.str === ' ' && item.height === 0 && item.width > columnGap;
-        text += spacer ? '\t' : item.str;
+        text += item.str;
         if (item.hasEOL) text += '\n';
         previous = item;
     }
     return text;
 }
 
-export async function readDocuments(files, { openPdf, yieldFrame, signal, progress, language, perStatement = false }) {
-    const source = new SourceMemory(2800, { perStatement });
+export async function readDocuments(files, { openPdf, yieldFrame, signal, progress, language }) {
+    const source = new SourceMemory();
     let hasDevanagari = false;
     const snapshot = Array.from(files);
     for (const [index, file] of snapshot.entries()) {
